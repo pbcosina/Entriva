@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Inter, "Segoe UI", sans-serif;
+  --color-paper: #f8f7f3;
+  --color-surface: #ffffff;
+  --color-ink: #182824;
+  --color-muted: #52625b;
+  --color-line: #d6ddd4;
+  --color-control: #778a80;
+  --color-brand: #184a3c;
+  --color-brand-hover: #10392e;
+  --color-focus: #17685c;
+  --color-positive: #176148;
+  --color-positive-bg: #e3f3eb;
+  --color-caution: #75520c;
+  --color-caution-bg: #fff2cf;
+  --color-negative: #a02e26;
+  --color-negative-bg: #fbe8e5;
+  --radius-panel: 0.875rem;
+}
+
+@layer base {
+  body { @apply bg-paper font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-semibold tracking-tight; }
+  h1 { @apply text-4xl sm:text-5xl; }
+  h2 { @apply text-2xl sm:text-3xl; }
+  h3 { @apply text-lg; }
+  :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+  ::selection { background: #cee9d7; color: var(--color-ink); }
+}
+
+@layer components {
+  .container-shell { @apply mx-auto w-full max-w-6xl px-5 sm:px-10; }
+  .site-header { @apply border-b border-line bg-paper py-4; }
+  .brand { @apply inline-flex items-center gap-2.5 text-xl font-semibold tracking-tight; }
+  .brand-mark { @apply grid size-9 place-items-center rounded-md bg-brand text-white; }
+  .page-section { @apply py-12 sm:py-16; }
+  .skip-link {
+    @apply fixed left-4 top-3 z-10 rounded-md bg-brand px-4 py-2 text-white;
+    transform: translateY(-180%);
+  }
+  .skip-link:focus { transform: translateY(0); }
+
+  .hero { @apply bg-[#e4ece2]; }
+  .hero-copy { @apply py-16 sm:py-24; }
+  .hero h1 { @apply text-5xl leading-[0.98] sm:text-7xl; }
+  .hero p { @apply my-6 max-w-md text-lg leading-relaxed text-muted; }
+  .step-list { @apply mt-6 grid gap-6 sm:grid-cols-3; }
+  .step-list li { @apply border-t border-line pt-4; }
+  .step-list svg { @apply mb-3 text-brand; }
+  .step-list p { @apply mt-1 max-w-xs leading-relaxed text-muted; }
+
+  .button {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white;
+  }
+  .button:hover { @apply bg-brand-hover; }
+  .button:disabled, .button[aria-busy="true"] { @apply cursor-not-allowed bg-[#60796e] text-white; }
+  .button-secondary { @apply border border-control bg-surface text-ink; }
+  .button-secondary:hover { @apply bg-[#e4ece2]; }
+  .field-control { @apply min-h-11 w-full rounded-lg border border-control bg-surface px-3 py-2 text-ink; }
+  .field-control::placeholder { @apply text-muted; }
+  .field-control[aria-invalid="true"] { @apply border-negative; }
+  .field-control:disabled { @apply cursor-not-allowed bg-paper text-muted; }
+  .panel { @apply rounded-panel border border-line bg-surface p-5 sm:p-6; }
+  .table-scroll { @apply overflow-x-auto rounded-panel border border-line; }
+  .data-table { @apply w-full border-collapse bg-surface text-left text-sm tabular-nums; }
+  .data-table th, .data-table td { @apply border-b border-line px-4 py-3; }
+  .data-table thead { @apply bg-paper; }
+  .data-table tbody tr:last-child td { @apply border-b-0; }
+  .status { @apply rounded-md px-3 py-2 text-sm font-medium; }
+  .status-success { @apply bg-positive-bg text-positive; }
+  .status-warning { @apply bg-caution-bg text-caution; }
+  .status-error { @apply bg-negative-bg text-negative; }
+  .dialog { @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-panel bg-surface p-6 text-ink; }
+  .dialog::backdrop { @apply bg-ink/50; }
+}
