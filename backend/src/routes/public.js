@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { privateResponse } from '../middleware/http.js';
 import { getPublicEvent, listPublicEvents } from '../services/events.js';
-import { findTicket, register } from '../services/registrations.js';
+import { cancelOwnTicket, findTicket, register } from '../services/registrations.js';
 
 export function publicRoutes(db) {
   const router = Router();
@@ -11,5 +11,7 @@ export function publicRoutes(db) {
     res.status(201).json(await register(db, req.params.eventId, req.body));
   });
   router.post('/tickets/lookup', privateResponse, async (req, res) => res.json(await findTicket(db, req.body)));
+  router.post('/events/:eventId/waitlist', privateResponse, async (req, res) => res.status(201).json(await register(db, req.params.eventId, req.body, true)));
+  router.post('/tickets/cancel', privateResponse, async (req, res) => res.json(await cancelOwnTicket(db, req.body)));
   return router;
 }

@@ -5,8 +5,10 @@ import { Ticket } from 'lucide-react';
 import { OrganizerOnly, StaffLayout } from './components/staff.jsx';
 import { AttendeesPage } from './pages/AttendeesPage.jsx';
 import { CheckInPage } from './pages/CheckInPage.jsx';
+import { DashboardPage } from './pages/DashboardPage.jsx';
 import { EventPage, EventsPage } from './pages/EventsPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
+import { EventEditorPage, ManageEventsPage } from './pages/ManageEventsPage.jsx';
 import { RegistrationPage } from './pages/RegistrationPage.jsx';
 import { StaffSignInPage } from './pages/StaffSignInPage.jsx';
 import { TicketLookupPage, TicketPage } from './pages/TicketPages.jsx';
@@ -46,6 +48,7 @@ function App() {
           <Route path="/events" element={<EventsPage />} />
           <Route path="/events/:eventId" element={<EventPage />} />
           <Route path="/events/:eventId/register" element={<RegistrationPage />} />
+          <Route path="/events/:eventId/waitlist" element={<RegistrationPage waiting />} />
           <Route path="/find-ticket" element={<TicketLookupPage />} />
           <Route path="/ticket" element={<TicketPage />} />
           <Route path="/staff" element={<StaffSession />}>
@@ -54,6 +57,10 @@ function App() {
               <Route index element={<Navigate to="check-in" replace />} />
               <Route path="check-in" element={<CheckInPage />} />
               <Route path="attendees" element={<OrganizerOnly><AttendeesPage /></OrganizerOnly>} />
+              <Route path="dashboard" element={<OrganizerOnly><DashboardPage /></OrganizerOnly>} />
+              <Route path="events" element={<OrganizerOnly><ManageEventsPage /></OrganizerOnly>} />
+              <Route path="events/new" element={<OrganizerOnly><EventEditorPage /></OrganizerOnly>} />
+              <Route path="events/:eventId/edit" element={<OrganizerOnly><EventEditorPage /></OrganizerOnly>} />
             </Route>
           </Route>
           <Route path="*" element={

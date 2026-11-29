@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { makeSeedEvents, demoStaff } from '../scripts/seed-data.js';
+import { makeSeedEvents, demoStaff, legacyDemoName, seedTag } from '../scripts/seed-data.js';
 import { manilaDate, manilaEventInstant } from '../src/domain/manila-time.js';
 import { activeEmailId } from '../src/domain/registration-keys.js';
 
@@ -13,7 +13,7 @@ test('Manila calendar date changes at 16:00 UTC and invalid dates are rejected',
 
 test('seed has a 30-seat Cebu meetup and a full event with unique fictional registrants', () => {
   const day = '2026-12-04';
-  const [meetup, full] = makeSeedEvents(day);
+  const [meetup, full, practice] = makeSeedEvents(day);
   assert.equal(meetup.event.title, 'Cebu Dev Meetup 2026');
   assert.equal(meetup.event.venue, 'Ayala Center Cebu, Function Room 2');
   assert.equal(meetup.event.capacity, 30);
@@ -33,4 +33,20 @@ test('seed has a 30-seat Cebu meetup and a full event with unique fictional regi
   }
   assert.deepEqual(demoStaff.map(({ role }) => role), ['organizer', 'door_staff']);
   assert.equal(activeEmailId(' Person@entriva.example '), activeEmailId('person@entriva.example'));
+  const all = [...full.registrations, ...practice.registrations];
+  assert.equal(new Set(all.map(({ fullName }) => fullName.split(' ')[0])).size, 8);
+  assert.equal(new Set(all.map(({ email }) => email)).size, 8);
+  assert.equal(new Set(all.map(({ mobile }) => mobile)).size, 8);
+  assert.deepEqual(practice.registrations.filter(({ status }) => status === 'waitlisted').map(({ waitlistSequence }) => waitlistSequence), [1, 2, 3]);
+  assert.equal(practice.event.waitlistedCount, 3);
+  assert.equal(practice.event.registeredCount, practice.event.capacity);
+});
+
+test('legacy personalization is confined to original seed identities', () => {
+  const row = { seedTag, eventId: seedTag + '-cebu-cosplay-social-2026-11-29', fullName: 'Entriva Demo Attendee 1',
+    email: 'demo.attendee1@entriva.example', mobile: '09000000001' };
+  assert.equal(legacyDemoName(row), 'Lily Villacorta');
+  assert.equal(legacyDemoName({ ...row, fullName: 'Marishka Tuazon' }), null);
+  assert.equal(legacyDemoName({ ...row, eventId: 'real-event' }), null);
+  assert.equal(legacyDemoName({ ...row, email: 'different@entriva.example' }), null);
 });

@@ -1,29 +1,37 @@
 import { useEffect, useState } from 'react';
 import { request } from './api.js';
 
-export function useResource(path, user) {
+export function useResource(path, user, refreshMs = 0) {
   const [attempt, setAttempt] = useState(0);
   const [response, setResponse] = useState(null);
 
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
-    request(path, { user, signal: controller.signal }).then(
-      (data) => {
+    let timer;
+    async function fetchData() {
+      try {
+        const data = await request(path, { user, signal: controller.signal });
         if (!controller.signal.aborted) setResponse({ path, user, attempt, data });
-      },
-      (error) => {
+      } catch (error) {
         if (!controller.signal.aborted) setResponse({ path, user, attempt, error });
-      },
-    );
-    return () => controller.abort();
-  }, [path, user, attempt]);
+      } finally {
+        if (refreshMs && !controller.signal.aborted) timer = setTimeout(fetchData, refreshMs);
+      }
+    }
+    fetchData();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [path, user, attempt, refreshMs]);
 
-  const current = response && response.path === path && response.user === user && response.attempt === attempt;
+  const sameResource = response && response.path === path && response.user === user;
+  const current = sameResource && response.attempt === attempt;
   return {
-    data: current ? response.data : null,
+    data: sameResource ? response.data : null,
     error: current ? response.error : null,
-    loading: Boolean(path && !current),
+    loading: Boolean(path && !current && !(sameResource && response.data)),
     retry: () => setAttempt((value) => value + 1),
   };
 }

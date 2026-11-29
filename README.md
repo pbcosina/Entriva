@@ -4,7 +4,7 @@ Entriva is an event registration and QR check-in application for free events in 
 
 ## Assessment status
 
-Phase 2 implements Level 1. Eleven of the 12 official checks passed. The QR payload was verified with a software decoder, and the physical-phone QR scan is pending. The [acceptance checklist](docs/acceptance.md) tracks browser, API, and physical-device verification. Level 2 awaits approval.
+Phase 3 is complete. All 12 Level 1 checks and all 10 Level 2 checks passed in the project owner's manual walkthroughs. The Level 2 result was reported November 30, 2026 (Asia/Manila) and builds on the automated Firebase, Chrome, and desktop Excel results. The [acceptance checklist](docs/acceptance.md) separates the completed checks from the additional UI refinements awaiting manual verification.
 
 - Public event discovery and details with live Firestore availability.
 - Account-free registration with field validation, duplicate prevention, and transactional capacity checks.
@@ -12,6 +12,10 @@ Phase 2 implements Level 1. Eleven of the 12 official checks passed. The QR payl
 - Firebase staff sign-in by username, protected routes, and sign-out.
 - Event-day manual check-in with original timestamps on repeated submissions.
 - Organizer attendee list with event totals and search by name or ticket code.
+- Organizer event creation, editing, publishing, and closing with server-validated dates and capacity.
+- Public waitlist and verified self-cancellation, plus organizer cancellation and explicit FIFO promotion.
+- Organizer dashboard, restricted Door staff check-in and undo, and attendee CSV export.
+- Keyboard-accessible password visibility, clearer form and ticket errors, and a ticket favicon.
 
 ## Stack and layout
 
@@ -65,8 +69,8 @@ Open [Entriva](http://localhost:5173/) and check [API health](http://localhost:5
 
 | Username | Password source in `backend/.env.seed` | Access |
 | --- | --- | --- |
-| `organizer` | `SEED_ORGANIZER_PASSWORD` | Check-in and attendee list. |
-| `door` | `SEED_DOOR_PASSWORD` | Check-in. |
+| `organizer` | `SEED_ORGANIZER_PASSWORD` | Manage events, dashboard, private attendee list, cancellation, promotion, CSV, check-in, and undo. |
+| `door` | `SEED_DOOR_PASSWORD` | Event selection, manual check-in, counter, and undo using a ticket code for the selected event. |
 
 Use the actual password values from the ignored local file. Share demo passwords with the reviewer privately. From a fresh setup, set a password of 16–72 bytes for each demo account before first seeding. The username form normalizes the username and maps it to the corresponding Firebase Email/Password identity at `entriva.example`. Firebase handles password storage. For existing accounts, use the previously seeded passwords. Rerunning seed preserves them.
 
@@ -76,8 +80,9 @@ The verified fixtures are dated **November 29, 2026**, in Asia/Manila.
 | --- | --- | --- | --- |
 | Cebu Dev Meetup 2026 | Ayala Center Cebu, Function Room 2 | 6:00 PM–11:59 PM | 30 spots. |
 | Cebu Cosplay Social 2026 | SM Seaside City Cebu, Community Hall | 5:00 PM–11:59 PM | 3 spots occupied by fictional attendees. |
+| Cebu Check-in Practice | Cebu IT Park, Workshop Room | 12:00 AM–11:59 PM | 2 occupied seats and 3 waitlisted attendees. |
 
-The seed defaults to the current Manila date. Rerun it on the walkthrough day, or set a date in advance and check in on that Manila calendar day. Existing event IDs are stable by date. The seed preserves earlier events, including the Phase 1 accessibility workshop, and skips previously seeded records for the same date.
+The seed defaults to the current Manila date. Rerun it on the walkthrough day, or set a date in advance and check in on that Manila calendar day. Event IDs are stable by date. Reseeding preserves event times, staff passwords, registration codes, and check-in history. It personalizes only exact original fictional seed rows, keeping their existing lookup email and mobile so saved credentials still work. Newly seeded fictional attendees have distinct test contacts. To repeat an already-used scenario, create a new small-capacity event through Manage events and register fresh test attendees.
 
 ```powershell
 $env:SEED_EVENT_DATE = '2026-12-04'
@@ -89,19 +94,49 @@ Remove-Item Env:SEED_EVENT_DATE
 
 | Path | Stored fields |
 | --- | --- |
-| `events/{id}` | Title, description, venue, start/end timestamps, status, capacity, registered and checked-in counts, creator, and timestamps. |
-| `registrations/{ticketCode}` | Event ID, name, normalized email, mobile, ticket code, status, registration time, check-in time, and check-in staff UID. |
+| `events/{id}` | Title, description, venue, start/end timestamps, status, capacity, registered, checked-in, waitlisted, and cancelled counts, last issued queue sequence, creator, and timestamps. |
+| `registrations/{ticketCode}` | Event ID, name, normalized email, mobile, ticket code, status, registration time, current check-in details, and applicable queue, promotion, and cancellation metadata. |
 | `events/{id}/active_emails/{emailHash}` | Maps the SHA-256 digest of the normalized email to its active ticket for that event. |
+| `events/{id}/waitlist/{ticketCode}` | Active queue entries with a unique FIFO `sequence` per event. |
+| `registrations/{ticketCode}/undo_history/{id}` | Undo actor, undo timestamp, event ID, and previous check-in actor and timestamp. |
 | `staff_users/{uid}` | Firebase Auth UID, name, username, email, role, account status, and creation timestamp. |
 
-Registration reads the event, email reservation, and ticket document in one transaction and creates the registration and reservation alongside the seat counter update. Check-in reads the selected event and ticket, confirms the Manila event day, and updates the ticket and checked-in counter together. A duplicate check-in returns the stored timestamp. The 96-bit random ticket code is the registration document ID. Attendee totals are computed from the same rows shown in the table. Queries use single-field indexes on `endsAt`, `startsAt`, and `eventId`. Firestore stores timestamps as UTC instants, and the app formats them in Asia/Manila.
+The active seat count includes Confirmed and Checked in registrations. Waitlisted and Cancelled registrations occupy zero seats. One active email reservation covers Confirmed, Checked in, and Waitlisted status. Firestore transactions update the event, ticket, email reservation, queue, and undo history together as applicable. Capacity edits read the same event counter as registrations. Existing Level 1 records use their existing ticket document IDs and active email keys.
+
+| Status | Uses a seat | Check-in result | Available transition |
+| --- | --- | --- | --- |
+| Confirmed | Yes | Checked in | Check in or cancel. |
+| Checked in | Yes | Already checked in | Undo to Confirmed. |
+| Waitlisted | No | On waitlist — not confirmed | Organizer promotion or cancellation. |
+| Cancelled | No | Cancelled | Register again with a new ticket code. |
+
+Waitlist entry increments a sequence on the event document. Promotion reads the lowest remaining sequence, checks capacity, and retains that attendee's lookup code as the confirmed QR payload. The sequence resolves equal timestamp cases. Cancellation releases the email reservation and seat or queue position as appropriate. Promotion is an explicit organizer operation. Repeated cancellation returns the cancelled registration without releasing another seat. After cancellation the same email can register with a new code.
+
+Check-in is limited to the event's Manila date. Repeated check-in returns the first timestamp. Undo returns a Checked in registration to Confirmed, records the prior check-in and staff attribution, and leaves the seat occupied. A stale undo submitted from the UI is rejected if the check-in changed. Organizer lists compute totals from the same registration snapshot, and the dashboard and Door counter use the transactionally maintained event counters. Queries use Firestore's single-field indexes on `endsAt`, `startsAt`, `eventId`, and queue `sequence`.
+
+## Level 2 API routes
+
+| Method and path | Access |
+| --- | --- |
+| `POST /api/events/:eventId/waitlist` | Public waitlist entry when full. |
+| `POST /api/tickets/cancel` | Public with matching ticket code and registration email. |
+| `GET`, `POST /api/staff/manage/events` | Organizer event list and creation. |
+| `GET`, `PUT /api/staff/manage/events/:eventId` | Organizer event details and editing. |
+| `POST /api/staff/manage/events/:eventId/status` | Organizer publish or close. |
+| `POST /api/staff/events/:eventId/registrations/:ticketCode/cancel` | Organizer cancellation. |
+| `POST /api/staff/events/:eventId/waitlist/promote` | Organizer promotion of the first active entry. |
+| `POST /api/staff/events/:eventId/undo-check-in` | Staff with a matching event and checked-in ticket code. |
+| `GET /api/staff/events/:eventId/check-in-count` | Organizer and Door staff. |
+| `GET /api/staff/dashboard` | Organizer. |
+| `GET /api/staff/events/:eventId/attendees.csv` | Organizer. |
 
 ## Verification and walkthrough
 
-Run the optional live API integration test after seeding and installing both workspaces. It signs in with the demo accounts, creates uniquely named temporary Firestore fixtures, tests the actual API, and removes those fixtures.
+Run the live API suites after seeding and installing both workspaces. They sign in with the demo accounts, create uniquely named temporary Firestore fixtures, test the actual API, and remove those fixtures.
 
 ```powershell
 npm.cmd --prefix backend run test:live
+npm.cmd --prefix backend run test:level2
 ```
 
 1. From [Home](http://localhost:5173/), open [Events](http://localhost:5173/events) in a 390 px viewport. Open the cosplay event. It should say **Full**, show zero spots, and disable **Register**.
@@ -112,6 +147,19 @@ npm.cmd --prefix backend run test:live
 6. Select the meetup in [Attendees](http://localhost:5173/staff/attendees). Compare the registered and check-in totals with the table, search by name and ticket code, then sign out. A Door staff session can check in tickets while the attendee list requires an Organizer.
 7. For a date-rule check, seed a different future Manila day, register for that meetup, select the same dated event in staff check-in, and try the ticket before that day. Expect **Check-in is closed today**. The live API test covers this and a direct request to a full event.
 
+### Level 2 walkthrough
+
+The manual walkthrough confirmed cross-event ticket rejection, promotion with the original code and a QR ticket, and Firestore undo history with the previous check-in timestamp, original staff ID, undo timestamp, and organizer ID. Dashboard statistics matched the exported records, and the CSV opened in Microsoft Excel. Draft publishing also passed. The initial visibility issue came from an event whose end time had already passed, so it was excluded from upcoming discovery.
+
+1. Sign in as `organizer`. In [Manage events](http://localhost:5173/staff/events), try saving an event whose end time precedes its start time and a capacity of zero. Fix the fields and choose an event end time that has yet to pass. Save as **Draft**, verify the event is hidden from public discovery and direct event details, then publish it and verify it appears. After filling two seats in a test event, try reducing capacity to one.
+2. Open [Events](http://localhost:5173/events) and select the dated **Cebu Check-in Practice**. Confirm **Full**, then join the waitlist with a new test identity. The initial seed gives the new entry position #4. Verify that the lookup code has no QR. Use [Find my ticket](http://localhost:5173/find-ticket) to retrieve it and [Check-in](http://localhost:5173/staff/check-in) to verify **On waitlist — not confirmed**.
+3. In [Attendees](http://localhost:5173/staff/attendees), select that event and cancel one Confirmed demo attendee or look up their ticket and confirm cancellation with their registration email. Verify one spot opens, the cancelled code returns **Cancelled**, and the first waiter stays waitlisted until you choose **Promote next attendee**. Use the first waiter's existing code and email to retrieve their confirmed QR. Verify the queue renumbers.
+4. On the event's Manila date, check in the promoted ticket. Verify the counter increases once and cancellation is rejected. Confirm **Undo check-in**, verify the counter decreases, then check in again. The live test verifies the preserved previous timestamp, original staff UID, undo actor, and undo timestamp in Firestore.
+5. Compare [Dashboard](http://localhost:5173/staff/dashboard) with the Attendees list. Check that no-shows appear after the start. Export CSV and open it in Microsoft Excel. For leading-zero mobile numbers, import the CSV through **Data → From Text/CSV** and set **Mobile number** to **Text**. The export uses UTF-8 BOM, quotes all cells, and escapes spreadsheet formula prefixes. [Microsoft CSV guidance](https://support.microsoft.com/en-us/excel/opening-csv-utf-8-files-correctly-in-excel)
+6. Close a disposable event, then verify registration and promotion are blocked. Sign in as `door` and confirm that Check-in and Undo are available while organizer routes deny access.
+
+The password visibility toggle, favicon, and refined sign-in and ticket feedback beyond the acceptance checks have automated Chrome coverage. Manual verification of those refinements is pending.
+
 ## Known limitations
 
-The physical-phone QR scan is tracked separately from automated QR decoding. Phase 2 runs locally. Staff event editing, waitlists, cancellation, undo, CSV, advanced analytics, camera check-in, emails, audit logs, and deployment are outside Level 1.
+Phase 3 runs locally. Excel users can import the mobile number column as Text to preserve leading zeros. Waitlisted attendees check their status through Find my ticket. Camera check-in, email notifications, general audit logs, and production deployment are reserved for Level 3.

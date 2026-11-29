@@ -58,6 +58,9 @@
   .button:disabled, .button[aria-busy="true"] { @apply cursor-not-allowed bg-[#60796e] text-white; }
   .button-secondary { @apply border border-control bg-surface text-ink; }
   .button-secondary:hover { @apply bg-[#e4ece2]; }
+  .button-danger { @apply bg-negative; }
+  .button-danger:hover { @apply bg-red-900; }
+  .event-form-grid { @apply grid gap-4 sm:grid-cols-2; }
   .field-control { @apply min-h-11 w-full rounded-lg border border-control bg-surface px-3 py-2 text-ink; }
   .field-control::placeholder { @apply text-muted; }
   .field-control[aria-invalid="true"] { @apply border-negative; }
@@ -105,6 +108,7 @@
   .badge-ended, .badge-closed { @apply bg-[#e9ede7] text-muted; }
   .field { @apply grid gap-1.5; }
   .field label { @apply text-sm font-semibold; }
+  .password-toggle { @apply absolute inset-y-0 right-0.5 grid w-11 place-items-center rounded-md text-muted hover:text-brand; }
   .field-error { @apply text-sm text-negative; }
   .field-hint { @apply text-sm text-muted; }
   .form-stack { @apply flex flex-col gap-4; }
@@ -123,6 +127,10 @@
   .summary-strip { @apply flex flex-wrap gap-x-8 gap-y-3 border-y border-line py-4; }
   .summary-strip dt { @apply text-sm text-muted; }
   .summary-strip dd { @apply mt-1 text-xl font-semibold tabular-nums; }
+  .dashboard-metrics { @apply mt-4 grid grid-cols-2 gap-3 border-y border-line py-3 min-[400px]:grid-cols-3; }
+  .dashboard-metrics dt { @apply text-sm text-muted; }
+  .dashboard-metrics dd { @apply mt-1 text-lg font-semibold tabular-nums; }
+  .check-in-count { @apply rounded-lg bg-positive-bg px-3 py-2 text-sm font-semibold tabular-nums text-positive; }
   .attendees-table { @apply min-w-[48rem]; }
   .attendees-table th, .attendees-table td { @apply align-top; }
   .attendees-table td:nth-child(2), .attendees-table td:nth-child(4) { @apply wrap-anywhere; }

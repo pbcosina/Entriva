@@ -114,8 +114,9 @@ try {
 
   step = 'check-in and attendee totals';
   const future = (await signup(ids.future, person(7))).body;
-  assert.deepEqual((await checkIn(ids.today, future.ticketCode, organizer)).body, { result: 'invalid' });
-  assert.deepEqual((await checkIn(ids.today, createTicketCode(), organizer)).body, { result: 'invalid' });
+  assert.deepEqual((await checkIn(ids.today, future.ticketCode, organizer)).body, { result: 'invalid', reason: 'wrong_event' });
+  assert.deepEqual((await checkIn(ids.today, createTicketCode(), organizer)).body, { result: 'invalid', reason: 'not_found' });
+  assert.deepEqual((await checkIn(ids.today, 'bad-code', organizer)).body, { result: 'invalid', reason: 'format' });
   assert.deepEqual((await checkIn(ids.future, future.ticketCode, organizer)).body, { result: 'wrong_day', eventDay: tomorrow });
   const scans = await Promise.all([checkIn(ids.today, ticketCode, organizer), checkIn(ids.today, ticketCode, door)]);
   assert.deepEqual(scans.map(({ body }) => body.result).sort(), ['already_checked_in', 'checked_in']);

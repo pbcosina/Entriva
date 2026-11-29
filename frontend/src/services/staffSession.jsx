@@ -47,6 +47,9 @@ export async function login(username, password) {
     if (error.code === 'auth/too-many-requests') {
       throw new Error('Too many sign-in attempts. Wait a few minutes and try again.');
     }
-    throw new Error('Incorrect username or password.');
+    if (['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/user-disabled'].includes(error.code)) {
+      throw new Error('Incorrect username or password. Check your staff username and try again.');
+    }
+    throw new Error('Staff sign-in is temporarily unavailable. Try again in a moment.');
   }
 }

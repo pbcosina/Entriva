@@ -3,7 +3,7 @@ import { connectFirebase } from '../src/config/firebase.js';
 import { localConfig } from '../src/config/env.js';
 import { manilaDate } from '../src/domain/manila-time.js';
 import { activeEmailId } from '../src/domain/registration-keys.js';
-import { demoStaff, makeSeedEvents, seedTag } from './seed-data.js';
+import { demoStaff, legacyDemoName, makeSeedEvents, seedTag } from './seed-data.js';
 
 async function ensureStaff(db, auth, staff) {
   const { uid, email, name, username, role, passwordVariable } = staff;
@@ -61,6 +61,9 @@ async function ensureEvent(db, { event, registrations }) {
       const emailRef = eventRef.collection('active_emails').doc(activeEmailId(registration.email));
       transaction.create(registrationRef, registration);
       transaction.create(emailRef, { registrationId: registration.id });
+      if (registration.status === 'waitlisted') {
+        transaction.create(eventRef.collection('waitlist').doc(registration.id), { sequence: registration.waitlistSequence });
+      }
     }
     return true;
   });
@@ -89,6 +92,21 @@ try {
     const created = await ensureEvent(db, fixture);
     console.log(`${fixture.event.title} (${day}, Manila): ${created ? 'created' : 'already present'}.`);
   }
+
+  step = 'personalizing legacy seed names';
+  const legacy = await db.collection('registrations').where('seedTag', '==', seedTag).get();
+  let personalized = 0;
+  for (const row of legacy.docs) {
+    if (!legacyDemoName(row.data())) continue;
+    personalized += await db.runTransaction(async (transaction) => {
+      const current = await transaction.get(row.ref);
+      const fullName = current.exists && legacyDemoName(current.data());
+      if (!fullName) return 0;
+      transaction.update(row.ref, { fullName });
+      return 1;
+    });
+  }
+  console.log(`Personalized ${personalized} legacy fixture names.`);
 } catch (error) {
   // Auth and Firestore errors can contain account or request details.
   if (step === 'seed configuration' && error.message?.startsWith('Set SEED_')) {

@@ -44,7 +44,11 @@ export function StaffLayout() {
         <div className="container-shell staff-controls">
           <nav aria-label="Staff tools" className="flex flex-wrap items-center gap-2">
             <NavLink className="nav-item" to="/staff/check-in">Check-in</NavLink>
-            {staff.role === 'organizer' && <NavLink className="nav-item" to="/staff/attendees">Attendees</NavLink>}
+            {staff.role === 'organizer' && <>
+              <NavLink className="nav-item" to="/staff/dashboard">Dashboard</NavLink>
+              <NavLink className="nav-item" to="/staff/events">Manage events</NavLink>
+              <NavLink className="nav-item" to="/staff/attendees">Attendees</NavLink>
+            </>}
           </nav>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm text-muted">{staff.name}</span>
@@ -63,7 +67,7 @@ export function OrganizerOnly({ children }) {
   return (
     <section className="container-shell page-section">
       <h1>Organizer access required</h1>
-      <p className="page-intro">Attendee records are available to organizers.</p>
+      <p className="page-intro">This staff tool is available to organizers.</p>
       <Link className="button mt-5" to="/staff/check-in">Go to check-in</Link>
     </section>
   );

@@ -8,7 +8,7 @@ import { staffRoutes } from './routes/staff.js';
 export function createApp(firebase) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(cors({ origin: frontendOrigins }));
+  app.use(cors({ origin: frontendOrigins, exposedHeaders: ['Content-Disposition'] }));
   app.use(express.json({ limit: '16kb' }));
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));

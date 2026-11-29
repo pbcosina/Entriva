@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef, useState } from 'react';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 
 export function Field({ id, label, error, hint, children }) {
@@ -38,4 +39,58 @@ export function LoadingNotice({ children }) {
 
 export function EmptyNotice({ title, children }) {
   return <div className="empty-notice"><h2>{title}</h2><p>{children}</p></div>;
+}
+
+export function ConfirmDialog({ title, description, label, onConfirm, onClose, children, danger = false }) {
+  const dialog = useRef(null);
+  const heading = useId();
+  const details = useId();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const trigger = document.activeElement;
+    const element = dialog.current;
+    element.showModal();
+    return () => {
+      element.close();
+      if (trigger?.isConnected) trigger.focus();
+    };
+  }, []);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (pending) return;
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    setPending(true);
+    setError('');
+    try {
+      await onConfirm(data);
+      onClose();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <dialog ref={dialog} className="dialog" aria-labelledby={heading} aria-describedby={details} onCancel={(event) => {
+      event.preventDefault();
+      if (!pending) onClose();
+    }}>
+      <h2 id={heading} className="text-xl">{title}</h2>
+      <p id={details} className="mt-2 text-sm leading-relaxed text-muted">{description}</p>
+      <form className="form-stack mt-4" onSubmit={submit} aria-busy={pending}>
+        {children}
+        {error && <ErrorNotice>{error}</ErrorNotice>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button autoFocus className="button button-secondary" type="button" disabled={pending} onClick={onClose}>Go back</button>
+          <button className={'button' + (danger ? ' button-danger' : '')} disabled={pending}>
+            {pending ? 'Working…' : label}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
 }

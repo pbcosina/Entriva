@@ -3,6 +3,15 @@ import { Link } from 'react-router-dom';
 import { eventTime, formatDate } from '../services/dates.js';
 
 const statusLabels = { open: 'Open', full: 'Full', ended: 'Ended', closed: 'Closed' };
+const registrationLabels = {
+  confirmed: ['badge-open', 'Confirmed'], checked_in: ['badge-open', 'Checked in'],
+  waitlisted: ['badge-full', 'Waitlisted'], cancelled: ['badge-closed', 'Cancelled'],
+};
+
+export function RegistrationBadge({ status }) {
+  const [tone, label] = registrationLabels[status] || ['badge-closed', 'Unknown'];
+  return <span className={'badge ' + tone}>{label}</span>;
+}
 
 export function Availability({ value }) {
   return <span className={'badge badge-' + value}>{statusLabels[value]}</span>;

@@ -45,6 +45,7 @@ export function EventPage() {
                 <p className="field-hint mt-2">
                   {event.availability === 'full' ? 'This event has no spots left.' : 'Registration has closed.'}
                 </p>
+                {event.availability === 'full' && <Link className="button button-secondary mt-4 w-full" to="waitlist">Join waitlist</Link>}
               </>
             )}
           </aside>

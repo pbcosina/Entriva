@@ -22,7 +22,7 @@ function validate(values) {
   return fields;
 }
 
-function RegistrationForm({ path }) {
+function RegistrationForm({ path, waiting }) {
   const navigate = useNavigate();
   const [fields, setFields] = useState({});
   const [message, setMessage] = useState('');
@@ -44,7 +44,7 @@ function RegistrationForm({ path }) {
 
     setPending(true);
     try {
-      const ticket = await request(path + '/registrations', { data: values });
+      const ticket = await request(path + (waiting ? '/waitlist' : '/registrations'), { data: values });
       navigate('/ticket', { state: { ticket }, replace: true });
     } catch (error) {
       const fieldErrors = error.fields || {};
@@ -64,29 +64,42 @@ function RegistrationForm({ path }) {
           {(control) => <input {...input} {...control} name={id} required readOnly={pending} />}
         </Field>
       ))}
-      {message && <ErrorNotice>{message}</ErrorNotice>}
-      <button className="button self-start" disabled={pending}>{pending ? 'Registering…' : 'Confirm registration'}</button>
+      {message && <ErrorNotice>{message}{fields.email && message.includes('already registered') && (
+        <> <Link className="text-link" to="/find-ticket">Find my ticket</Link></>
+      )}{message === 'This event is full.' && (
+        <> <Link className="text-link" to={path + '/waitlist'}>Join waitlist</Link></>
+      )}{message.startsWith('A spot is available.') && (
+        <> <Link className="text-link" to={path + '/register'}>Register</Link></>
+      )}</ErrorNotice>}
+      <button className="button self-start" disabled={pending}>
+        {pending ? 'Submitting…' : waiting ? 'Join waitlist' : 'Confirm registration'}
+      </button>
     </form>
   );
 }
 
-export function RegistrationPage() {
+export function RegistrationPage({ waiting = false }) {
   const { eventId } = useParams();
   const path = '/events/' + encodeURIComponent(eventId);
   const { data: event, loading, error, retry } = useResource(path);
+  const canSubmit = event?.availability === (waiting ? 'full' : 'open');
 
   return (
     <section className="container-shell page-section">
       <Link className="back-link" to={'/events/' + eventId}><ArrowLeft size={17} aria-hidden="true" /> Event details</Link>
-      <h1>Register for an event</h1>
+      <h1>{waiting ? 'Join the waitlist' : 'Register for an event'}</h1>
       {loading && <LoadingNotice>Loading registration…</LoadingNotice>}
       {error && <ErrorNotice retry={error.status === 404 ? undefined : retry}>{error.message}</ErrorNotice>}
       {event && (
         <>
           <p className="page-intro">{event.title}</p>
           <div className="event-detail registration-detail">
-            {event.availability === 'open' ? <RegistrationForm key={eventId} path={path} /> : (
-              <ErrorNotice>{event.availability === 'full' ? 'This event is full.' : 'Registration is closed for this event.'}</ErrorNotice>
+            {canSubmit ? <RegistrationForm key={eventId + String(waiting)} path={path} waiting={waiting} /> : (
+              <div>
+                <ErrorNotice>{event.availability === 'full' ? 'This event is full.' : event.availability === 'open' ? 'A spot is available.' : 'Registration is closed for this event.'}</ErrorNotice>
+                {event.availability === 'full' && <Link className="button" to={path + '/waitlist'}>Join waitlist</Link>}
+                {event.availability === 'open' && <Link className="button" to={path + '/register'}>Register</Link>}
+              </div>
             )}
             <aside className="panel">
               <h2 className="text-xl">Your event</h2>
