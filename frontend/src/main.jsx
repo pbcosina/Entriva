@@ -1,24 +1,61 @@
+import { useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { Ticket } from 'lucide-react';
+import { OrganizerOnly, StaffLayout } from './components/staff.jsx';
+import { AttendeesPage } from './pages/AttendeesPage.jsx';
+import { CheckInPage } from './pages/CheckInPage.jsx';
+import { EventPage, EventsPage } from './pages/EventsPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
+import { RegistrationPage } from './pages/RegistrationPage.jsx';
+import { StaffSignInPage } from './pages/StaffSignInPage.jsx';
+import { TicketLookupPage, TicketPage } from './pages/TicketPages.jsx';
+import { StaffSession } from './services/staffSession.jsx';
 import './styles.css';
 
 function App() {
+  const { pathname } = useLocation();
+  const previousPath = useRef(pathname);
+  const main = useRef(null);
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    main.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="site-header">
-        <div className="container-shell">
+        <div className="container-shell header-inner">
           <Link className="brand" to="/" aria-label="Entriva home">
             <span className="brand-mark"><Ticket size={20} aria-hidden="true" /></span>
             Entriva
           </Link>
+          <nav aria-label="Main navigation" className="main-nav">
+            <NavLink className="nav-item" to="/events">Events</NavLink>
+            <NavLink className="nav-item" to="/find-ticket">Find my ticket</NavLink>
+            <NavLink className="nav-item" to="/staff/sign-in">Staff sign-in</NavLink>
+          </nav>
         </div>
       </header>
-      <main id="main" tabIndex={-1}>
+      <main id="main" tabIndex={-1} ref={main}>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/events" element={<EventsPage />} />
+          <Route path="/events/:eventId" element={<EventPage />} />
+          <Route path="/events/:eventId/register" element={<RegistrationPage />} />
+          <Route path="/find-ticket" element={<TicketLookupPage />} />
+          <Route path="/ticket" element={<TicketPage />} />
+          <Route path="/staff" element={<StaffSession />}>
+            <Route path="sign-in" element={<StaffSignInPage />} />
+            <Route element={<StaffLayout />}>
+              <Route index element={<Navigate to="check-in" replace />} />
+              <Route path="check-in" element={<CheckInPage />} />
+              <Route path="attendees" element={<OrganizerOnly><AttendeesPage /></OrganizerOnly>} />
+            </Route>
+          </Route>
           <Route path="*" element={
             <section className="container-shell page-section">
               <h1>Page not found</h1>

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { connectFirebase } from '../src/config/firebase.js';
 
 let step = 'credential initialization';
@@ -18,9 +19,17 @@ try {
   const { databaseEdition, type } = await metadata.json();
   console.log(`Firestore metadata: ${databaseEdition || 'STANDARD'} / ${type}.`);
 
-  step = 'Firestore Admin document read';
-  await db.collection('events').doc('entriva-connection-probe').get();
-  console.log('Firestore Admin document read passed.');
+  step = 'Firestore Admin create, read and cleanup';
+  const nonce = randomUUID();
+  const probe = db.collection('entriva_connection_probes').doc(nonce);
+  const write = await probe.create({ nonce });
+  try {
+    if ((await probe.get()).get('nonce') !== nonce) throw new Error('Probe read did not match');
+  } finally {
+    await probe.delete({ lastUpdateTime: write.writeTime });
+  }
+  if ((await probe.get()).exists) throw new Error('Probe still exists');
+  console.log('Firestore Admin create, read, and cleanup passed.');
 
   step = 'Firebase Admin Auth read';
   try {

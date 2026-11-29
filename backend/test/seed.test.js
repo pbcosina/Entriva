@@ -17,6 +17,7 @@ test('seed has a 30-seat Cebu meetup and a full event with unique fictional regi
   assert.equal(meetup.event.title, 'Cebu Dev Meetup 2026');
   assert.equal(meetup.event.venue, 'Ayala Center Cebu, Function Room 2');
   assert.equal(meetup.event.capacity, 30);
+  assert.equal(full.event.title, 'Cebu Cosplay Social 2026');
   assert.equal(meetup.event.registeredCount, 0);
   assert.equal(full.event.registeredCount, full.event.capacity);
   assert.equal(full.registrations.length, full.event.capacity);

@@ -1,118 +1,117 @@
 # Entriva
 
-Entriva is an event registration and QR check-in application for free events in Cebu. It is being built for the CubeTech Innovations Web Development Internship Assessment.
+Entriva is an event registration and QR check-in application for free events in Cebu. It was built for the CubeTech Innovations Web Development Internship Assessment, due December 4, 2026.
 
 ## Assessment status
 
-Phase 1 establishes the application foundation. Level 1 acceptance testing starts after the attendee and staff workflows are implemented. No assessment level has been passed yet.
+Phase 2 implements Level 1. Eleven of the 12 official checks passed. The QR payload was verified with a software decoder, and the physical-phone QR scan is pending. The [acceptance checklist](docs/acceptance.md) tracks browser, API, and physical-device verification. Level 2 awaits approval.
 
-The [acceptance checklist](docs/acceptance.md) tracks the official checks for all three levels and the additional project checks. The submission deadline is **December 4, 2026**.
+- Public event discovery and details with live Firestore availability.
+- Account-free registration with field validation, duplicate prevention, and transactional capacity checks.
+- Digital QR tickets and private retrieval by ticket code and email.
+- Firebase staff sign-in by username, protected routes, and sign-out.
+- Event-day manual check-in with original timestamps on repeated submissions.
+- Organizer attendee list with event totals and search by name or ticket code.
 
-### Verified foundation
+## Stack and layout
 
-| Check | Result |
+The frontend uses React, Vite, Tailwind CSS, React Router, Lucide, `qrcode.react`, and Firebase Authentication. The backend uses Node.js, Express, and the Firebase Admin SDK. All database access goes through the Express JSON API. The staff client supplies a Firebase ID token, and the server verifies the token and checks the associated Firestore staff profile.
+
+| Path | Purpose |
 | --- | --- |
-| Read the live default Firestore database and check Firebase Admin Auth access. | Pass. Firestore Standard in Native mode. |
-| Create and rerun the live seed for November 29, 2026 in Manila. | Pass. Two demo accounts and two events created. The repeat run found all four records already present. |
-| Sign in with both demo accounts, verify their ID tokens on the server, and read their staff roles. | Pass. Both Firebase Email/Password logins verified. |
-| Read both events, the full event’s registrations, and their active email reservations from Firestore. | Pass. The meetup had 30 available spots and all three workshop seats were occupied. |
-| Run backend tests and build the frontend. | Pass. Three backend tests and the Vite production build. |
-| View the built frontend in Chrome at 390 px and 1440 px. Check for overflow and exercise navigation. | Pass. The home page, in-page link, and fallback route worked at the tested sizes. |
-
-## Technology and architecture
-
-- **Frontend** uses React, Vite, Tailwind CSS, React Router, Lucide, and the Firebase Authentication web SDK.
-- **Backend** uses Node.js, Express, the Firebase Admin SDK, and a JSON REST API. The browser will send Firebase ID tokens on protected staff requests.
-- **Data** lives in Cloud Firestore. The Express backend handles database operations. Entriva uses the existing Firestore configuration that denies direct client access.
-- **Hosting** targets Vercel and Render. The current foundation runs locally.
-
-```text
-backend/
-  scripts/       Firebase connectivity check and repeatable demo seed
-  src/config/    Environment and Firebase Admin setup
-  src/domain/    Manila date and registration key functions
-  src/app.js     HTTP application
-  src/server.js  API entry point
-  test/          Node test suite
-frontend/
-  src/pages/     Public and staff pages
-  src/services/  Browser integrations
-  src/styles.css Tailwind theme and reusable control styles
-docs/
-  acceptance.md  Assessment verification checklist
-```
+| `frontend/src/pages/`, `components/` | Public events, registration, tickets, and staff tools. |
+| `frontend/src/services/` | API, Firebase sign-in, staff sessions, and date formatting. |
+| `backend/src/routes/`, `middleware/` | REST endpoints, errors, and staff authorization. |
+| `backend/src/services/`, `domain/` | Firestore queries and transactions, validation, and Manila calendar dates. |
+| `backend/scripts/`, `test/` | Connectivity check, seed, live API verification, and local tests. |
 
 ## Local setup
 
-Use Node.js 22.12 or later and npm. Existing Entriva workspace configuration can be used directly. In a fresh checkout, copy both `.env.example` files to `backend/.env` and `frontend/.env.local` before filling in values privately.
+Use Node.js 22.12 or later and npm. Use the existing local configuration in this workspace. From a fresh clone, copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env.local`. Fill in the project values locally.
 
-```powershell
-npm --prefix backend ci
-npm --prefix frontend ci
-npm --prefix backend run check:firebase
-npm --prefix backend test
-npm --prefix frontend run build
-```
-
-If PowerShell blocks the npm script shim, use `npm.cmd` in place of `npm`. If an inherited `FIREBASE_PROJECT_ID` points elsewhere, clear it in the current PowerShell session with `Remove-Item Env:FIREBASE_PROJECT_ID` so the backend uses its local file.
-
-| Location | Setting | Purpose |
+| File | Setting | Purpose |
 | --- | --- | --- |
-| Backend | `FIREBASE_PROJECT_ID` | Project ID matching the service account. |
-| Backend | `GOOGLE_APPLICATION_CREDENTIALS` | Path to a local Firebase Admin service-account file. Relative paths start in `backend/`. |
-| Backend | `FIREBASE_SERVICE_ACCOUNT_JSON` | Protected Render variable containing the service-account JSON. Takes precedence over the local file path. |
-| Backend | `PORT`, `NODE_ENV` | Server port and environment. The default local port is 3000. |
-| Backend | `FRONTEND_URL` | Comma-separated origins allowed by CORS. The default local origin is `http://localhost:5173`. |
-| Frontend | `VITE_FIREBASE_*` | Public Firebase web app configuration from Project settings. |
-| Frontend | `VITE_API_URL` | API origin for the attendee and staff flows. |
+| `backend/.env` | `FIREBASE_PROJECT_ID` | Firebase project ID matching the service account. |
+| `backend/.env` | `GOOGLE_APPLICATION_CREDENTIALS` | Service-account file path, relative to `backend/` unless absolute. |
+| Backend process | `FIREBASE_SERVICE_ACCOUNT_JSON` | Optional protected JSON alternative to the file. When a complete local configuration is present, its project and credential take precedence over the shell. |
+| `backend/.env` | `PORT`, `FRONTEND_URL` | The API defaults to port 5000 and allows `http://localhost:5173` for cross-origin access. |
+| `frontend/.env.local` | `VITE_FIREBASE_*` | Public web app configuration. Use the same project as the backend. |
+| `frontend/.env.local` | `ENTRIVA_DEV_API_TARGET` | Optional Vite proxy target if the local API port changes. Defaults to `http://127.0.0.1:5000`. |
+| `frontend/.env.local` | `VITE_API_URL` | Optional API origin for a separately hosted frontend. Leave blank to use the local proxy. |
 
-Use the existing Firebase Spark project with its default Firestore database and enabled Email/Password provider. Keep the service-account JSON under `backend/credentials/` for local use. The connectivity check reads database metadata, performs one Firestore document read, and checks access to Firebase Auth.
+Use the existing Spark project, its default Firestore database, and the enabled Email/Password provider. Keep the service-account key under `backend/credentials/`. Client Firestore access stays disabled. The connectivity command checks the database metadata, creates and reads a uniquely named probe, removes it, verifies its absence, and checks Firebase Auth access.
 
-Start the server and Vite in separate terminals.
-
-```powershell
-npm --prefix backend run dev
-npm --prefix frontend run dev
-```
-
-Open the Vite URL shown in the terminal. The API health endpoint is `/api/health` on the backend origin.
-
-## Demo seed and staff credentials
-
-In `backend/.env.seed`, supply private passwords of 16 to 72 bytes in `SEED_ORGANIZER_PASSWORD` and `SEED_DOOR_PASSWORD`. Keep this file local and give the reviewer the demo-only passwords privately. The staff usernames are **organizer** and **door**. Their Firebase Email/Password sign-in identifiers are `organizer@entriva.example` and `door@entriva.example` respectively. The planned staff form maps each normalized username to its Firebase email identifier.
+Run from the repository root.
 
 ```powershell
-npm --prefix backend run seed
+npm.cmd --prefix backend ci
+npm.cmd --prefix frontend ci
+npm.cmd --prefix backend run check:firebase
+npm.cmd --prefix backend run seed
+npm.cmd --prefix backend test
+npm.cmd --prefix frontend run build
 ```
 
-The default seed date is today in Asia/Manila. To seed for a scheduled walkthrough, set `SEED_EVENT_DATE` to that Manila date in `YYYY-MM-DD` format. The seed creates Cebu Dev Meetup 2026 with 30 spots at Ayala Center Cebu, Function Room 2, and Cebu Web Accessibility Lab with all three spots filled by fictional attendees. Run it on the intended check-in date or pass that date explicitly.
+Start each process in its own terminal.
 
-Staff UIDs and dated event IDs are stable. Running the seed again for the same date skips existing seed events and preserves their registrations, counters, and staff passwords. Supplying a new date creates a new pair of dated demo events.
+```powershell
+npm.cmd --prefix backend run dev
+npm.cmd --prefix frontend run dev
+```
 
-## Firestore structure
+Open [Entriva](http://localhost:5173/) and check [API health](http://localhost:5000/api/health). For a phone on the same trusted local network, start Vite with `npm.cmd --prefix frontend run dev -- --host` and use the Network URL it prints.
 
-| Path | Fields and relationships |
+## Demo data and staff sign-in
+
+| Username | Password source in `backend/.env.seed` | Access |
+| --- | --- | --- |
+| `organizer` | `SEED_ORGANIZER_PASSWORD` | Check-in and attendee list. |
+| `door` | `SEED_DOOR_PASSWORD` | Check-in. |
+
+Use the actual password values from the ignored local file. Share demo passwords with the reviewer privately. From a fresh setup, set a password of 16–72 bytes for each demo account before first seeding. The username form normalizes the username and maps it to the corresponding Firebase Email/Password identity at `entriva.example`. Firebase handles password storage. For existing accounts, use the previously seeded passwords. Rerunning seed preserves them.
+
+The verified fixtures are dated **November 29, 2026**, in Asia/Manila.
+
+| Event | Venue | Time in Cebu | Seed capacity |
+| --- | --- | --- | --- |
+| Cebu Dev Meetup 2026 | Ayala Center Cebu, Function Room 2 | 6:00 PM–11:59 PM | 30 spots. |
+| Cebu Cosplay Social 2026 | SM Seaside City Cebu, Community Hall | 5:00 PM–11:59 PM | 3 spots occupied by fictional attendees. |
+
+The seed defaults to the current Manila date. Rerun it on the walkthrough day, or set a date in advance and check in on that Manila calendar day. Existing event IDs are stable by date. The seed preserves earlier events, including the Phase 1 accessibility workshop, and skips previously seeded records for the same date.
+
+```powershell
+$env:SEED_EVENT_DATE = '2026-12-04'
+npm.cmd --prefix backend run seed
+Remove-Item Env:SEED_EVENT_DATE
+```
+
+## Firestore and transactions
+
+| Path | Stored fields |
 | --- | --- |
-| `events/{id}` | Title, description, venue, start and end timestamps, capacity, status, counts, creator, and timestamps. |
-| `registrations/{ticketCode}` | Unique random ticket code, event ID, name, normalized email, mobile, status, registration time, and check-in attribution. |
-| `events/{id}/active_emails/{emailHash}` | Maps a SHA-256 hash of the normalized email to its active registration within that event. |
-| `staff_users/{uid}` | Firebase Auth UID, name, username, email, role, creation timestamp, and account status. Firebase Auth manages passwords. |
-| `audit_logs/{id}` | Planned for Level 3. Stores actor, action, target, timestamp, and action metadata. |
+| `events/{id}` | Title, description, venue, start/end timestamps, status, capacity, registered and checked-in counts, creator, and timestamps. |
+| `registrations/{ticketCode}` | Event ID, name, normalized email, mobile, ticket code, status, registration time, check-in time, and check-in staff UID. |
+| `events/{id}/active_emails/{emailHash}` | Maps the SHA-256 digest of the normalized email to its active ticket for that event. |
+| `staff_users/{uid}` | Firebase Auth UID, name, username, email, role, account status, and creation timestamp. |
 
-Times are stored as Firestore timestamps. Manila date and time inputs resolve to UTC instants using UTC+8. Event-day comparisons use the Asia/Manila calendar date.
+Registration reads the event, email reservation, and ticket document in one transaction and creates the registration and reservation alongside the seat counter update. Check-in reads the selected event and ticket, confirms the Manila event day, and updates the ticket and checked-in counter together. A duplicate check-in returns the stored timestamp. The 96-bit random ticket code is the registration document ID. Attendee totals are computed from the same rows shown in the table. Queries use single-field indexes on `endsAt`, `startsAt`, and `eventId`. Firestore stores timestamps as UTC instants, and the app formats them in Asia/Manila.
 
-The seed creates each event, its initial registrations, and its email reservations in a single transaction. The planned registration transaction will read the event and email reservation, then create the ticket and update the seat count together. Check-in will read the ticket and update its status, attribution, and event counter in one transaction. Confirmed and checked-in statuses will count toward capacity. The seed uses only document ID operations and needs no composite indexes.
+## Verification and walkthrough
 
-## Interface foundation
+Run the optional live API integration test after seeding and installing both workspaces. It signs in with the demo accounts, creates uniquely named temporary Firestore fixtures, tests the actual API, and removes those fixtures.
 
-The [Tailwind theme](frontend/src/styles.css) defines the paper, evergreen, and feedback palette, typography, page gutters, and control styles. Use visible labels for inputs, field-specific error text with `aria-describedby`, and explicit text for every ticket or check-in status. A pending action keeps its label visible, disables duplicate submission, and uses `aria-busy`. Empty views explain what data is missing and link to the next available action when there is one. Tables scroll within their own container on narrow screens. Task-blocking confirmations use a labelled native dialog with focus returned to the initiating control.
+```powershell
+npm.cmd --prefix backend run test:live
+```
 
-## Deployment and demo
-
-The Vercel project will use `frontend/` as its root. The Render service will use `backend/`, `npm ci` for installation, and `npm start` as the start command. Set the frontend API origin and backend CORS origins to the deployed HTTPS URLs, and configure the SPA rewrite when deployment configuration is added. There is no deployed URL yet.
-
-For the 3–5 minute walkthrough, use a phone-sized viewport to register for the Cebu meetup, show and retrieve the QR ticket, then show a successful check-in, the duplicate result, and an invalid ticket. After Level 2 is verified, continue with the full event, waitlist entry, and FIFO promotion. Include any verified advanced features in the remaining time.
+1. From [Home](http://localhost:5173/), open [Events](http://localhost:5173/events) in a 390 px viewport. Open the cosplay event. It should say **Full**, show zero spots, and disable **Register**.
+2. Open the meetup and select **Register**. Submit empty fields, then try a bad email and a 10-digit mobile number. Look for field-level errors. Submit a fictional name, an unused email, and an 11-digit number starting with 09.
+3. On **Your ticket**, compare the printed code with the result from an ordinary phone QR reader. Keep the code and email, refresh the page, then use [Find my ticket](http://localhost:5173/find-ticket) to retrieve it. Try a wrong code and a wrong email separately. Both should show **Ticket not found**. Try registering again with the same email in different letter case.
+4. While signed out, open [Check-in](http://localhost:5173/staff/check-in) or [Attendees](http://localhost:5173/staff/attendees). Both redirect to [Staff sign-in](http://localhost:5173/staff/sign-in). Sign in as `organizer` using the password source above.
+5. On the meetup’s Manila date, select it and submit the ticket code. Verify the green **Checked in** result and attendee name, then submit it again to see the yellow result and original time. A made-up code and a real ticket from the cosplay event should each produce red **Invalid ticket**. Get a cosplay code from its organizer attendee list.
+6. Select the meetup in [Attendees](http://localhost:5173/staff/attendees). Compare the registered and check-in totals with the table, search by name and ticket code, then sign out. A Door staff session can check in tickets while the attendee list requires an Organizer.
+7. For a date-rule check, seed a different future Manila day, register for that meetup, select the same dated event in staff check-in, and try the ticket before that day. Expect **Check-in is closed today**. The live API test covers this and a direct request to a full event.
 
 ## Known limitations
 
-Phase 1 includes the frontend foundation, the API health endpoint, Firebase initialization, and demo fixtures. Registration, public event discovery, staff sign-in screens, check-in, and attendee management are Level 1 work. The acceptance checklist records the verification status of each flow.
+The physical-phone QR scan is tracked separately from automated QR decoding. Phase 2 runs locally. Staff event editing, waitlists, cancellation, undo, CSV, advanced analytics, camera check-in, emails, audit logs, and deployment are outside Level 1.

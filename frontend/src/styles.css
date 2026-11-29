@@ -74,4 +74,57 @@
   .status-error { @apply bg-negative-bg text-negative; }
   .dialog { @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-panel bg-surface p-6 text-ink; }
   .dialog::backdrop { @apply bg-ink/50; }
+
+  .header-inner { @apply flex flex-wrap items-center justify-between gap-x-5 gap-y-2; }
+  .main-nav { @apply flex flex-wrap items-center gap-x-1 max-sm:w-full sm:gap-x-2; }
+  .nav-item {
+    @apply inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-muted sm:px-3;
+  }
+  .nav-item:hover, .nav-item[aria-current="page"] { @apply bg-[#e4ece2] text-ink; }
+  .nav-item[aria-current="page"] { @apply font-semibold; }
+  #main:focus { outline: none; }
+  .page-intro { @apply mt-3 max-w-2xl leading-relaxed text-muted; }
+  .text-link { @apply font-semibold text-current underline underline-offset-4; }
+  .text-link:hover { @apply decoration-2; }
+  .back-link { @apply mb-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand; }
+  .back-link:hover { @apply underline underline-offset-4; }
+  .narrow-content { @apply max-w-lg; }
+  .event-grid { @apply mt-7 grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3; }
+  .event-card { @apply relative; }
+  .event-card:has(a:hover) { @apply border-control; }
+  .event-link::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-panel); }
+  .event-link:hover { @apply underline underline-offset-4; }
+  .event-facts { @apply mt-4 grid gap-2.5 text-sm text-muted; }
+  .event-facts > div { @apply flex items-start gap-2.5; }
+  .event-facts dt { @apply shrink-0 pt-0.5 text-brand; }
+  .event-detail { @apply grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)] md:gap-10; }
+  .registration-detail { @apply mt-6; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap; }
+  .badge-open { @apply bg-positive-bg text-positive; }
+  .badge-full { @apply bg-caution-bg text-caution; }
+  .badge-ended, .badge-closed { @apply bg-[#e9ede7] text-muted; }
+  .field { @apply grid gap-1.5; }
+  .field label { @apply text-sm font-semibold; }
+  .field-error { @apply text-sm text-negative; }
+  .field-hint { @apply text-sm text-muted; }
+  .form-stack { @apply flex flex-col gap-4; }
+  .empty-notice { @apply mt-6 rounded-panel border border-dashed border-control p-5; }
+  .empty-notice h2 { @apply text-lg; }
+  .empty-notice p { @apply mt-1 text-sm leading-relaxed text-muted; }
+  .ticket-layout { @apply grid max-w-4xl items-start gap-6 sm:grid-cols-[minmax(0,1fr)_auto]; }
+  .ticket-qr { @apply grid max-w-full place-items-center rounded-lg border border-line bg-white p-2 max-sm:order-first; }
+  .ticket-qr canvas { display: block; max-width: 100%; height: auto !important; }
+  .ticket-holder { @apply mt-5 border-t border-dashed border-control pt-4 text-sm; }
+  .ticket-holder dt { @apply font-semibold text-muted; }
+  .ticket-holder dd { @apply mt-1 font-semibold wrap-anywhere; }
+  .ticket-holder dd + dt { @apply mt-3; }
+  .staff-bar { @apply border-b border-line bg-surface; }
+  .staff-controls { @apply flex flex-wrap items-center justify-between gap-2 py-2; }
+  .summary-strip { @apply flex flex-wrap gap-x-8 gap-y-3 border-y border-line py-4; }
+  .summary-strip dt { @apply text-sm text-muted; }
+  .summary-strip dd { @apply mt-1 text-xl font-semibold tabular-nums; }
+  .attendees-table { @apply min-w-[48rem]; }
+  .attendees-table th, .attendees-table td { @apply align-top; }
+  .attendees-table td:nth-child(2), .attendees-table td:nth-child(4) { @apply wrap-anywhere; }
+  .attendees-table td:nth-child(3), .attendees-table td:last-child { @apply whitespace-nowrap; }
 }

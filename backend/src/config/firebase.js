@@ -4,14 +4,19 @@ import { fileURLToPath } from 'node:url';
 import { cert, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import './env.js';
+import { localConfig } from './env.js';
 
 const backendDirectory = fileURLToPath(new URL('../../', import.meta.url));
 
 export function connectFirebase() {
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  const localKey = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  const hostedKey = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  // Keep the local project and its credential together, even in a shared shell.
+  const config = localConfig.FIREBASE_PROJECT_ID ? localConfig : process.env;
+  const projectId = config.FIREBASE_PROJECT_ID;
+  const localKey = config.GOOGLE_APPLICATION_CREDENTIALS;
+  const hostedKey = config.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+    throw new Error('Clear Firebase emulator variables before starting Entriva.');
+  }
   if (!projectId || (!localKey && !hostedKey)) {
     throw new Error('Set FIREBASE_PROJECT_ID and a Firebase Admin credential.');
   }

@@ -1,4 +1,5 @@
-import { ArrowDown, CalendarDays, ScanLine, Ticket } from 'lucide-react';
+import { ArrowRight, CalendarDays, ScanLine, Ticket } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const steps = [
   { Icon: CalendarDays, title: 'Choose an event', text: 'Find a date that works for you and reserve your spot.' },
@@ -13,7 +14,10 @@ export function HomePage() {
         <div className="container-shell hero-copy">
           <h1>From sign-up<br />to check-in.</h1>
           <p>Register for an event, keep your QR ticket on your phone, and show it when you arrive.</p>
-          <a className="button" href="#how-it-works">How it works <ArrowDown size={16} aria-hidden="true" /></a>
+          <div className="flex flex-wrap gap-3">
+            <Link className="button" to="/events">Browse events <ArrowRight size={17} aria-hidden="true" /></Link>
+            <Link className="button button-secondary" to="/find-ticket">Find my ticket</Link>
+          </div>
         </div>
       </section>
       <section className="container-shell page-section" id="how-it-works">

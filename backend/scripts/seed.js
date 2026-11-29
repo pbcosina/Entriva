@@ -1,5 +1,6 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { connectFirebase } from '../src/config/firebase.js';
+import { localConfig } from '../src/config/env.js';
 import { manilaDate } from '../src/domain/manila-time.js';
 import { activeEmailId } from '../src/domain/registration-keys.js';
 import { demoStaff, makeSeedEvents, seedTag } from './seed-data.js';
@@ -17,7 +18,7 @@ async function ensureStaff(db, auth, staff) {
     const profile = await profileRef.get();
     if (profile.exists && profile.get('seedTag') !== seedTag) throw new Error('Existing staff profile collision.');
     try {
-      user = await auth.createUser({ uid, email, displayName: name, password: process.env[passwordVariable] });
+      user = await auth.createUser({ uid, email, displayName: name, password: seedSetting(passwordVariable) });
       created = true;
     } catch (creationError) {
       if (!['auth/uid-already-exists', 'auth/email-already-exists'].includes(creationError.code)) throw creationError;
@@ -66,14 +67,15 @@ async function ensureEvent(db, { event, registrations }) {
 }
 
 let step = 'seed configuration';
+const seedSetting = (key) => process.env[key] || localConfig[key];
 try {
   for (const { passwordVariable } of demoStaff) {
-    const passwordLength = Buffer.byteLength(process.env[passwordVariable] || '');
+    const passwordLength = Buffer.byteLength(seedSetting(passwordVariable) || '');
     if (passwordLength < 16 || passwordLength > 72) {
       throw new Error(`Set ${passwordVariable} to a password between 16 and 72 bytes.`);
     }
   }
-  const day = process.env.SEED_EVENT_DATE || manilaDate();
+  const day = seedSetting('SEED_EVENT_DATE') || manilaDate();
   const fixtures = makeSeedEvents(day);
   const { db, auth } = connectFirebase();
 

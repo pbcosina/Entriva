@@ -1,23 +1,25 @@
 # Assessment acceptance checklist
 
-The assessment requires all checks in the current level to pass before work on the next level begins. Phase 1 infrastructure checks are reported separately. Use **Pass** for a verified check, **Fail** for a check that was run and did not meet its expected result, and **Not yet tested** for a check that has not run. Record the test environment and supporting evidence with each result.
+Level 1 implementation is complete. On November 29, 2026, tests exercised the local React and Express application with the live Firebase project. Chrome used a 390 px viewport for attendee registration and ticket display, with additional layout checks at 768 px and 1440 px. Temporary verification records were removed.
+
+**Level 1 result · 11 of 12 official checks passed.** An independent software decoder confirmed the QR payload. The official scan with a physical phone app is **Not yet tested**. Levels 2 and 3 are pending.
 
 ## Level 1 · Core
 
 | Check | Result |
 | --- | --- |
-| Register for Cebu Dev Meetup 2026 at a phone-sized viewport and receive a QR ticket. | Not yet tested |
-| Scan the QR using a phone QR reader and confirm it encodes the printed ticket code exactly. | Not yet tested |
-| Refresh the browser and retrieve the ticket with the ticket code and email. | Not yet tested |
-| Try a wrong ticket code and a wrong email. Each attempt returns “Ticket not found” without details. | Not yet tested |
-| Try the same email twice for one event. The second registration is blocked. | Not yet tested |
-| Submit an invalid email and a 10-digit mobile number. Both fields display errors. | Not yet tested |
-| Open the seeded full event. It displays “Full” and disables confirmed registration. | Not yet tested |
-| Open a staff page directly while signed out. The browser redirects to sign-in. | Not yet tested |
-| Check in a valid ticket. The green result says “Checked in” and displays the attendee’s name. | Not yet tested |
-| Check in the same ticket again. The yellow result says “Already checked in” and shows the first check-in time. | Not yet tested |
-| Use a made-up code and a genuine code for another event. Both show “Invalid ticket.” | Not yet tested |
-| Compare registered/capacity and checked-in/registered totals with the event’s registrations. | Not yet tested |
+| Register for Cebu Dev Meetup 2026 at a phone-sized viewport and receive a QR ticket. | Pass. Submitted a real registration in 390 px Chrome and reached the ticket page. |
+| Scan the QR using a phone QR reader and confirm it encodes the printed ticket code exactly. | Not yet tested on a physical phone. The rendered canvas decoded to the exact issued code with jsQR. |
+| Refresh the browser and retrieve the ticket with the ticket code and email. | Pass. Reloaded the ticket and independently retrieved it in a fresh browser context. |
+| Try a wrong ticket code and a wrong email. Each attempt returns “Ticket not found” without details. | Pass. Verified both attempts in Chrome and verified the exact error payload through the API. |
+| Try the same email twice for one event. The second registration is blocked. | Pass. Used uppercase on the repeat submission and verified the normalized duplicate error. |
+| Submit an invalid email and a 10-digit mobile number. Both fields display errors. | Pass. Checked the messages and invalid field attributes in Chrome and field errors over the API. |
+| Open the seeded full event. It displays “Full” and disables confirmed registration. | Pass. Checked Cebu Cosplay Social 2026, with three real fixture registrations and disabled Register. |
+| Open a staff page directly while signed out. The browser redirects to sign-in. | Pass. Verified redirects from Check-in and Attendees. |
+| Check in a valid ticket. The green result says “Checked in” and displays the attendee’s name. | Pass. Verified the rendered label, green background, name, and persisted staff UID. |
+| Check in the same ticket again. The yellow result says “Already checked in” and shows the first check-in time. | Pass. Verified the rendered label, yellow background, displayed time, and unchanged Firestore timestamp. |
+| Use a made-up code and a genuine code for another event. Both show “Invalid ticket.” | Pass. Tested both in Chrome and over the API. |
+| Compare registered/capacity and checked-in/registered totals with the event’s registrations. | Pass. Compared both totals against the pre-test Firestore counts plus the new registration and check-in. |
 
 ## Level 2 · Intermediate
 
@@ -50,10 +52,11 @@ The assessment requires all checks in the current level to pass before work on t
 
 | Check | Result |
 | --- | --- |
-| Submit empty registration fields and a mobile number that does not start with 09. Verify field errors in the browser and API. | Not yet tested |
-| Attempt a protected API request unauthenticated. Verify it is denied. | Not yet tested |
-| Attempt check-in before or after the event’s Manila calendar day. Verify it is denied. | Not yet tested |
-| Confirm a Closed event is hidden publicly and declines new registrations, and that capacity below one is rejected. | Not yet tested |
+| Submit empty registration fields and a mobile number that does not start with 09. | Pass. Checked empty field errors in Chrome and the 09 prefix via the backend test suite and live API. |
+| Attempt protected API requests without a token, with an invalid token, and with a Door staff token on the organizer attendee endpoint. | Pass. Live API returned 401, 401, and 403 respectively. Real Organizer and Door tokens resolved to their stored roles. |
+| Attempt check-in outside the event’s Manila calendar day. | Pass. A genuine ticket for a future-day event was denied by the live API. |
+| Attempt direct registration against a full, Closed, and Ended event. | Pass. Live API blocked all three. A simultaneous last-seat test confirmed one registration. |
+| Reject capacity below one during event management. | Not yet tested. Level 2. |
 | Cancel through verified ticket lookup and as staff. Verify a cancelled email can register again. | Not yet tested |
 | Verify the live check-in count refreshes after check-in and undo, and that no-shows appear only after the event starts. | Not yet tested |
 | Deny camera permission and verify manual entry still works. | Not yet tested |

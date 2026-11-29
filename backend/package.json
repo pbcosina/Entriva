@@ -9,7 +9,8 @@
     "start": "node src/server.js",
     "check:firebase": "node scripts/check-firebase.js",
     "seed": "node --env-file-if-exists=.env.seed scripts/seed.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:live": "node --env-file-if-exists=.env.seed scripts/verify-level1.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
