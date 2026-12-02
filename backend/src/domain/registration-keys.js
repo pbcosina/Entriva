@@ -9,5 +9,5 @@ export function activeEmailId(email) {
 }
 
 export function createTicketCode() {
-  return `ENT-${randomBytes(12).toString('hex').toUpperCase()}`;
+  return `ENT-${randomBytes(16).toString('hex').toUpperCase()}`;
 }

@@ -9,10 +9,12 @@
   "scripts": {
     "dev": "vite --configLoader native",
     "build": "vite build --configLoader native",
+    "test": "node --test",
     "preview": "vite preview --configLoader native"
   },
   "dependencies": {
     "firebase": "^12.6.0",
+    "jsqr": "^1.4.0",
     "lucide-react": "^0.554.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.0",

@@ -48,6 +48,8 @@ export function StaffLayout() {
               <NavLink className="nav-item" to="/staff/dashboard">Dashboard</NavLink>
               <NavLink className="nav-item" to="/staff/events">Manage events</NavLink>
               <NavLink className="nav-item" to="/staff/attendees">Attendees</NavLink>
+              <NavLink className="nav-item" to="/staff/accounts">Staff accounts</NavLink>
+              <NavLink className="nav-item" to="/staff/audit">Audit log</NavLink>
             </>}
           </nav>
           <div className="flex flex-wrap items-center gap-3">

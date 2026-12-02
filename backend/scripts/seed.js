@@ -3,7 +3,7 @@ import { connectFirebase } from '../src/config/firebase.js';
 import { localConfig } from '../src/config/env.js';
 import { manilaDate } from '../src/domain/manila-time.js';
 import { activeEmailId } from '../src/domain/registration-keys.js';
-import { demoStaff, legacyDemoName, makeSeedEvents, seedTag } from './seed-data.js';
+import { demoStaff, makeSeedEvents, seedTag } from './seed-data.js';
 
 async function ensureStaff(db, auth, staff) {
   const { uid, email, name, username, role, passwordVariable } = staff;
@@ -16,7 +16,7 @@ async function ensureStaff(db, auth, staff) {
     if (error.code !== 'auth/user-not-found') throw error;
     // Check for an unrelated profile before creating an Auth record.
     const profile = await profileRef.get();
-    if (profile.exists && profile.get('seedTag') !== seedTag) throw new Error('Existing staff profile collision.');
+    if (profile.exists) throw new Error('An existing staff profile has no corresponding Auth user.');
     try {
       user = await auth.createUser({ uid, email, displayName: name, password: seedSetting(passwordVariable) });
       created = true;
@@ -33,8 +33,7 @@ async function ensureStaff(db, auth, staff) {
     const profile = await transaction.get(profileRef);
     if (profile.exists) {
       const data = profile.data();
-      if (data.seedTag !== seedTag || data.email !== email || data.role !== role ||
-          data.username !== username || data.status !== 'active') {
+      if (data.seedTag !== seedTag || data.email !== email || data.username !== username) {
         throw new Error('Existing demo staff profile differs from the intended seed profile.');
       }
       return;
@@ -93,20 +92,6 @@ try {
     console.log(`${fixture.event.title} (${day}, Manila): ${created ? 'created' : 'already present'}.`);
   }
 
-  step = 'personalizing legacy seed names';
-  const legacy = await db.collection('registrations').where('seedTag', '==', seedTag).get();
-  let personalized = 0;
-  for (const row of legacy.docs) {
-    if (!legacyDemoName(row.data())) continue;
-    personalized += await db.runTransaction(async (transaction) => {
-      const current = await transaction.get(row.ref);
-      const fullName = current.exists && legacyDemoName(current.data());
-      if (!fullName) return 0;
-      transaction.update(row.ref, { fullName });
-      return 1;
-    });
-  }
-  console.log(`Personalized ${personalized} legacy fixture names.`);
 } catch (error) {
   // Auth and Firestore errors can contain account or request details.
   if (step === 'seed configuration' && error.message?.startsWith('Set SEED_')) {

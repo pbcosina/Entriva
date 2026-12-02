@@ -4,6 +4,8 @@ import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } fr
 import { Ticket } from 'lucide-react';
 import { OrganizerOnly, StaffLayout } from './components/staff.jsx';
 import { AttendeesPage } from './pages/AttendeesPage.jsx';
+import { AuditPage } from './pages/AuditPage.jsx';
+import { StaffAccountsPage } from './pages/StaffAccountsPage.jsx';
 import { CheckInPage } from './pages/CheckInPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { EventPage, EventsPage } from './pages/EventsPage.jsx';
@@ -58,6 +60,8 @@ function App() {
               <Route path="check-in" element={<CheckInPage />} />
               <Route path="attendees" element={<OrganizerOnly><AttendeesPage /></OrganizerOnly>} />
               <Route path="dashboard" element={<OrganizerOnly><DashboardPage /></OrganizerOnly>} />
+              <Route path="accounts" element={<OrganizerOnly><StaffAccountsPage /></OrganizerOnly>} />
+              <Route path="audit" element={<OrganizerOnly><AuditPage /></OrganizerOnly>} />
               <Route path="events" element={<OrganizerOnly><ManageEventsPage /></OrganizerOnly>} />
               <Route path="events/new" element={<OrganizerOnly><EventEditorPage /></OrganizerOnly>} />
               <Route path="events/:eventId/edit" element={<OrganizerOnly><EventEditorPage /></OrganizerOnly>} />

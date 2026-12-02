@@ -8,17 +8,6 @@ const names = [
   'Cristienne Lacuesta', 'Jehryn Montemayor', 'Zilfa Marasigan', 'Edz Cabangon',
 ];
 
-export function legacyDemoName(row) {
-  if (row.seedTag !== seedTag) return null;
-  const match = /^Entriva Demo Attendee ([1-3])$/.exec(row.fullName);
-  if (!match) return null;
-  const [, number] = match;
-  if (row.email !== 'demo.attendee' + number + '@entriva.example' || row.mobile !== '0900000000' + number) return null;
-  if (/^entriva-demo-v1-cebu-cosplay-social-\d{4}-\d{2}-\d{2}$/.test(row.eventId)) return names[Number(number) - 1];
-  if (/^entriva-demo-v1-web-accessibility-lab-\d{4}-\d{2}-\d{2}$/.test(row.eventId)) return names[Number(number) + 2];
-  return null;
-}
-
 export const demoStaff = [
   { username: 'organizer', name: 'Demo Organizer', role: 'organizer', passwordVariable: 'SEED_ORGANIZER_PASSWORD' },
   { username: 'door', name: 'Demo Door Staff', role: 'door_staff', passwordVariable: 'SEED_DOOR_PASSWORD' },

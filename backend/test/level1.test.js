@@ -34,6 +34,8 @@ test('the event and ticket key validators reject path separators and edited code
   assert.equal(isEventId('events/other'), false);
   const code = createTicketCode();
   assert.equal(isTicketCode(code), true);
+  assert.match(code, /^ENT-[0-9A-F]{32}$/);
+  assert.equal(isTicketCode('ENT-' + 'A'.repeat(24)), true);
   assert.equal(isTicketCode(code + '/anything'), false);
   assert.equal(isTicketCode('ENT-000001'), false);
 });

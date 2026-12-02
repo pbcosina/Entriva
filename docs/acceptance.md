@@ -4,7 +4,7 @@ On November 29, 2026, automated tests exercised the local React and Express appl
 
 - **Level 1** · All 12 manual checks passed in the project owner's prior walkthrough. The Phase 3 API and browser regression passed.
 - **Level 2** · All 10 checks passed in the project owner's manual walkthrough, reported November 30, 2026 (Asia/Manila). Live API, Chrome, and desktop Excel automation also passed.
-- **Level 3** · Outside Phase 3 scope.
+- **Level 3** · Phase 4 local verification was performed November 30, 2026 (Asia/Manila). Four official checks passed through live Firebase HTTP tests. Chrome passed the virtual-camera workflow. Physical-phone scanning, sandbox inbox delivery, and the deployed HTTPS phone test are pending.
 
 ## Level 1 · Core
 
@@ -35,7 +35,7 @@ On November 29, 2026, automated tests exercised the local React and Express appl
 | Cancel a confirmed registration. Spots left increases by one and the code returns “Cancelled.” | Pass. | Verified self-cancellation in Chrome and exactly one released seat under simultaneous API retries. |
 | Promote the first waitlisted attendee. The confirmed ticket checks in successfully. | Pass. Promotion preserved the original ticket code and made its QR ticket available. | Chrome verified that the QR retained the existing code. The live API blocked an attempt to skip the first entry. |
 | Try cancelling a checked-in registration. The server blocks it. | Pass. | Public and organizer cancellation both returned HTTP 409. |
-| Undo a check-in, verify the undo is recorded, and check in again successfully. | Pass. Firestore undo history showed the previous check-in timestamp, original staff ID, undo timestamp, and organizer ID. | Chrome verified Door staff undo and recheck. The live API test verified the history fields in Firestore. |
+| Undo a check-in, verify the undo is recorded, and check in again successfully. | Pass. Firestore undo history showed the previous check-in timestamp, original staff ID, undo timestamp, and organizer ID. | The Phase 4 regression verified Organizer undo, recheck, and the history fields. Door staff now receive HTTP 403 as required for check-in-only access. |
 | Compare dashboard counts with the attendee list and open an attendee export in Microsoft Excel. | Pass. Dashboard statistics matched the exported registration records, and the CSV opened in Excel. | Live counts matched, Chrome downloaded the CSV, and Excel opened it with seven columns, Unicode, and formula-safe text. |
 
 In Excel, use **Data → From Text/CSV** and set **Mobile number** to **Text** to preserve leading zeros. This was verified in desktop Excel automation.
@@ -52,15 +52,15 @@ These checks are separate from the 10 Level 2 acceptance checks. The walkthrough
 
 ## Level 3 · Advanced
 
-| Check | Result |
-| --- | --- |
-| Scan a QR ticket from another phone’s screen. Verify the result and automatic readiness for the next scan. | Not yet tested |
-| Register concurrently for the last spot from two browsers. Exactly one registration is confirmed. | Not yet tested |
-| Submit the same ticket concurrently from two staff devices. Exactly one result says “Checked in.” | Not yet tested |
-| Try sequential and altered ticket codes. Neither validates. | Not yet tested |
-| Verify registration and waitlist-promotion emails arrive in the sandbox inbox with the QR or a ticket link. | Not yet tested |
-| Verify Door staff cannot create or edit events, and an Organizer can. | Not yet tested |
-| Open the deployed application on a phone over HTTPS and check in a ticket using the phone camera. | Not yet tested |
+| Check | Automated or integration result | Physical-device or external verification |
+| --- | --- | --- |
+| Scan a QR ticket from another phone’s screen. Verify the result and automatic readiness for the next scan. | Chrome decoded issued QR images from a virtual video stream, cleared the result after about two seconds, suppressed a held code, and accepted the next ticket. Stop, navigation, and sign-out released the track. | Pending. Scan a second phone's screen with the actual phone camera. |
+| Register concurrently for the last spot. Exactly one registration is confirmed. | Pass. Two concurrent HTTP requests for a capacity-one Firestore event returned 201 and 409. The database held one confirmed row, one active email reservation, and a seat count of one. The normalized-email race also passed. | Optional manual two-browser reproduction. |
+| Submit the same ticket concurrently from two staff sessions. Exactly one result says “Checked in.” | Pass. Organizer and Door tokens produced one success and one repeat with the same original timestamp. Firestore held one counter increment, the winning staff ID, and one check-in audit entry. | Optional manual two-device reproduction. |
+| Try sequential and altered ticket codes. Neither validates. | Pass. Live requests denied sequential, same-length modified, nonexistent, and wrong-event codes. The existing protected 24-hex ticket remained retrievable. | — |
+| Verify registration and waitlist-promotion emails arrive in the sandbox inbox with QR retrieval instructions. | Message content and post-commit dispatch passed with intentional provider failure and concurrency tests. Registration and promotion each dispatch once, and failure leaves the ticket valid. | Pending. Mailtrap credentials are needed to verify actual inbox delivery. |
+| Verify Door staff cannot create or edit events, and an Organizer can. | Pass. Live requests returned 403 for Door create/edit. Organizer create/edit succeeded. Chrome also verified restricted navigation and direct-route denial. | — |
+| Open the deployed application on a phone over HTTPS and check in a ticket using the phone camera. | Render and Vercel configurations are prepared. A local build using Vercel settings rejected an HTTP API origin and passed with HTTPS. | Pending deployment approval, live HTTPS URL, and phone check. |
 
 ## Additional project checks
 
@@ -74,6 +74,9 @@ These checks are separate from the 10 Level 2 acceptance checks. The walkthrough
 | Cancel through verified ticket lookup and as staff. Verify a cancelled email can register again. | Pass. Both paths worked. Re-registration issued a new code and retrying the original cancellation left the new seat occupied. |
 | Verify the live check-in count refreshes after check-in and undo, and that no-shows appear only after the event starts. | Pass. Chrome observed both counter changes. The live API checked ongoing and future events. |
 | Reseed the current Manila date and preserve the existing attendee named in the assessment work. | Pass. The second seed added no duplicate data. Marishka Tuazon's entire registration matched before and after seeding. |
-| Deny camera permission and verify manual entry still works. | Not yet tested |
-| Verify rates are limited on ticket lookup and check-in. | Not yet tested |
-| Attempt an administrative request with a Door staff token. Verify backend denial and inspect Organizer audit entries. | Not yet tested |
+| Deny camera permission and verify manual entry still works. | Pass in Chrome automation with simulated permission denial. The actual browser prompt on a phone is pending. |
+| Verify lookup and cancellation quota sharing, per-staff check-in quotas, HTTP 429, and Retry-After. | Pass through the live API with isolated test limits. |
+| Verify staff account creation, role changes, status control, and organizer-only audit access. | Pass through the live API and Chrome. Tests used disposable accounts and confirmed status/role enforcement, actor IDs, actions, targets, and Firestore server timestamps. |
+| Verify audit records are scoped to successful operations and attendee cancellation identifies an attendee actor. | Pass. Live tests covered all implemented audit actions and checked audit counts after concurrent and repeated requests. |
+| Verify existing Firebase data is preserved and client Firestore access is denied. | Pass. The deployed rules source had unconditional deny clauses, a signed-in client received 403, and Marishka Tuazon's registration matched before and after the create-only seed. |
+| Run the Phase 4 regression and production build. | Pass. Ten backend tests, two frontend scanner tests, three live Firebase suites, and the production frontend build passed. |

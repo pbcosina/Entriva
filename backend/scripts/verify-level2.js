@@ -17,7 +17,15 @@ const { initializeApp, deleteApp } = requireWeb('firebase/app');
 const { getAuth, signInWithEmailAndPassword, signOut } = requireWeb('firebase/auth');
 const client = initializeApp({ apiKey: config.VITE_FIREBASE_API_KEY, projectId: config.VITE_FIREBASE_PROJECT_ID });
 const webAuth = getAuth(client);
-const server = createApp(firebase).listen(0, '127.0.0.1');
+const sent = [];
+const server = createApp(firebase, {
+  limits: { ticketLimit: 100, checkInLimit: 100 },
+  notify: async (kind, _email, ticket) => {
+    const persisted = await db.collection('registrations').doc(ticket.ticketCode).get();
+    sent.push({ kind, code: ticket.ticketCode, status: persisted.get('status') });
+    if (kind === 'promotion') throw new Error('Simulated provider failure');
+  },
+}).listen(0, '127.0.0.1');
 const nonce = randomUUID();
 const fixtures = new Set();
 let step = 'authentication';
@@ -109,7 +117,10 @@ try {
   assert.equal((await check(admitted)).data.result, 'cancelled');
   assert.equal((await ticket(first.ticketCode, 1)).data.status, 'waitlisted');
   assert.equal((await promote(second.ticketCode)).status, 409);
-  assert.equal((await promote(first.ticketCode)).data.ticketCode, first.ticketCode);
+  const promotions = await Promise.all([promote(first.ticketCode), promote(first.ticketCode)]);
+  assert.deepEqual(promotions.map(({ status }) => status).sort(), [200, 409]);
+  assert.equal(promotions.find(({ status }) => status === 200).data.ticketCode, first.ticketCode);
+  assert.deepEqual(sent.filter(({ kind }) => kind === 'promotion'), [{ kind: 'promotion', code: first.ticketCode, status: 'confirmed' }]);
   assert.equal((await ticket(second.ticketCode, 2)).data.waitlistPosition, 1);
   assert.equal((await ticket(first.ticketCode, 1)).data.status, 'confirmed');
   assert.equal((await call(staffEvent + '/registrations/' + second.ticketCode + '/cancel', { token: door, body: {} })).status, 403);
@@ -123,19 +134,21 @@ try {
   assert.equal((await ticket(first.ticketCode, 1, true)).status, 409);
   assert.equal((await call(staffEvent + '/registrations/' + first.ticketCode + '/cancel', { token: organizer, body: {} })).status, 409);
   assert.deepEqual((await count()).data, { registered: 1, checkedIn: 1 });
-  const undo = () => call(staffEvent + '/undo-check-in', { token: door, body: { ticketCode: first.ticketCode, checkedInAt: scanned.data.checkedInAt } });
+  const undoPayload = { ticketCode: first.ticketCode, checkedInAt: scanned.data.checkedInAt };
+  assert.equal((await call(staffEvent + '/undo-check-in', { token: door, body: undoPayload })).status, 403);
+  const undo = () => call(staffEvent + '/undo-check-in', { token: organizer, body: undoPayload });
   const undone = await Promise.all([undo(), undo()]);
   assert.deepEqual(undone.map(({ status }) => status).sort(), [200, 409]);
   assert.deepEqual((await count()).data, { registered: 1, checkedIn: 0 });
   const history = await db.collection('registrations').doc(first.ticketCode).collection('undo_history').get();
   assert.equal(history.size, 1);
-  assert.equal(history.docs[0].get('undoneBy'), demoStaff[1].uid);
+  assert.equal(history.docs[0].get('undoneBy'), demoStaff[0].uid);
   assert.equal(history.docs[0].get('previousCheckedInBy'), demoStaff[1].uid);
   assert.equal(history.docs[0].get('previousCheckedInAt').toDate().toISOString(), scanned.data.checkedInAt);
   assert.ok(history.docs[0].get('undoneAt'));
   assert.equal((await check(first.ticketCode)).data.result, 'checked_in');
   assert.equal((await undo()).status, 409);
-  console.log('PASS check-in, checked-in cancellation rejection, restricted undo, history and recheck.');
+  console.log('PASS check-in, checked-in cancellation rejection, organizer-only undo, history and recheck.');
 
   step = 'capacity edits, dashboard, CSV and closing';
   const edit = (capacity) => call(manageEvent, { token: organizer, method: 'PUT', body: { ...event, status: 'published', capacity } });
@@ -167,6 +180,17 @@ try {
   assert.equal((await register(3)).status, 409);
   assert.equal((await promote(null)).status, 409);
   assert.equal((await call(publicEvent)).status, 404);
+  const entries = (await db.collection('audit_logs').where('eventId', '==', id).get()).docs.map((doc) => doc.data());
+  for (const [action, count] of Object.entries({
+    event_created: 1, event_published: 1, event_edited: 1, event_closed: 1,
+    registration_cancelled: 2, waitlist_promoted: 1, checked_in: 2, check_in_undone: 1,
+  })) assert.equal(entries.filter((entry) => entry.action === action).length, count);
+  const attendeeCancellation = entries.find((entry) => entry.targetId === admitted);
+  assert.equal(attendeeCancellation.actorType, 'attendee');
+  assert.equal(attendeeCancellation.actorId, admitted);
+  assert.equal(attendeeCancellation.actorRole, null);
+  assert.ok(entries.every(({ createdAt }) => createdAt?.toDate()));
+  assert.equal(sent.some(({ code }) => code === second.ticketCode), false);
   console.log('PASS capacity floor, re-registration, dashboard totals, organizer CSV and closed events.');
 } catch (error) {
   console.error('Live Level 2 verification failed during ' + step + ' (' + (error.code || error.name) + ').');
@@ -185,6 +209,7 @@ try {
         remove(row);
       }
       for (const collection of ['waitlist', 'active_emails']) (await ref.collection(collection).get()).docs.forEach(remove);
+      (await db.collection('audit_logs').where('eventId', '==', id).get()).docs.forEach(remove);
       remove(event);
       await batch.commit();
     }

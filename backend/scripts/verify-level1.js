@@ -23,7 +23,14 @@ const { initializeApp, deleteApp } = requireWeb('firebase/app');
 const { getAuth, signInWithEmailAndPassword, signOut } = requireWeb('firebase/auth');
 const client = initializeApp({ apiKey: config.VITE_FIREBASE_API_KEY, projectId: config.VITE_FIREBASE_PROJECT_ID });
 const clientAuth = getAuth(client);
-const server = createApp(firebase).listen(0, '127.0.0.1');
+const sent = [];
+const server = createApp(firebase, {
+  limits: { ticketLimit: 100, checkInLimit: 100 },
+  notify: async (kind, email, ticket) => {
+    const persisted = (await db.collection('registrations').doc(ticket.ticketCode).get()).data();
+    sent.push({ kind, code: ticket.ticketCode, persistedBeforeSend: persisted?.email === email && persisted?.status === 'confirmed' });
+  },
+}).listen(0, '127.0.0.1');
 let step = 'startup';
 let fixturesCreated = false;
 
@@ -91,6 +98,13 @@ try {
   const index = racers.findIndex(({ code }) => code === 201);
   const { ticketCode, fullName } = racers[index].body;
   const { email } = contenders[index];
+  const todayRef = db.collection('events').doc(ids.today);
+  const todayRows = await db.collection('registrations').where('eventId', '==', ids.today).get();
+  const todayReservations = await todayRef.collection('active_emails').get();
+  assert.deepEqual(todayRows.docs.map((row) => [row.id, row.get('status')]), [[ticketCode, 'confirmed']]);
+  assert.deepEqual(todayReservations.docs.map((row) => row.get('registrationId')), [ticketCode]);
+  assert.equal((await todayRef.get()).get('registeredCount'), 1);
+  assert.deepEqual(sent, [{ kind: 'registration', code: ticketCode, persistedBeforeSend: true }]);
   assert.equal((await call('/events/' + ids.today)).body.availability, 'full');
   assert.equal((await signup(ids.today, person(4))).body.message, 'This event is full.');
   assert.ok((await signup(ids.today, { ...person(5), email: email.toUpperCase() })).body.fields.email);
@@ -113,8 +127,17 @@ try {
   console.log('PASS lookup privacy, server token verification and staff route authorization.');
 
   step = 'check-in and attendee totals';
-  const future = (await signup(ids.future, person(7))).body;
+  const duplicateRace = await Promise.all([signup(ids.future, person(7)), signup(ids.future, {
+    ...person(7), email: person(7).email.toUpperCase(),
+  })]);
+  assert.deepEqual(duplicateRace.map(({ code }) => code).sort(), [201, 409]);
+  assert.ok(duplicateRace.find(({ code }) => code === 409).body.fields.email);
+  const future = duplicateRace.find(({ code }) => code === 201).body;
+  assert.equal((await db.collection('registrations').where('eventId', '==', ids.future).get()).size, 1);
   assert.deepEqual((await checkIn(ids.today, future.ticketCode, organizer)).body, { result: 'invalid', reason: 'wrong_event' });
+  const modified = ticketCode.slice(0, -1) + (ticketCode.endsWith('0') ? '1' : '0');
+  assert.deepEqual((await checkIn(ids.today, modified, organizer)).body, { result: 'invalid', reason: 'not_found' });
+  assert.deepEqual((await checkIn(ids.today, 'ENT-' + '0'.repeat(32), organizer)).body, { result: 'invalid', reason: 'not_found' });
   assert.deepEqual((await checkIn(ids.today, createTicketCode(), organizer)).body, { result: 'invalid', reason: 'not_found' });
   assert.deepEqual((await checkIn(ids.today, 'bad-code', organizer)).body, { result: 'invalid', reason: 'format' });
   assert.deepEqual((await checkIn(ids.future, future.ticketCode, organizer)).body, { result: 'wrong_day', eventDay: tomorrow });
@@ -125,6 +148,16 @@ try {
   const persisted = await db.collection('registrations').doc(ticketCode).get();
   assert.equal(persisted.get('checkedInBy'), scans[0].body.result === 'checked_in' ? 'entriva-demo-v1-organizer' : 'entriva-demo-v1-door');
   assert.equal(persisted.get('checkedInAt').toDate().toISOString(), scans[0].body.checkedInAt);
+  const finalEvent = await todayRef.get();
+  assert.deepEqual([finalEvent.get('registeredCount'), finalEvent.get('checkedInCount')], [1, 1]);
+  const audit = (await db.collection('audit_logs').where('eventId', '==', ids.today).get()).docs;
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].get('targetId'), ticketCode);
+  assert.equal(audit[0].get('actorId'), persisted.get('checkedInBy'));
+  assert.equal(audit[0].get('action'), 'checked_in');
+  assert.ok(audit[0].get('createdAt'));
+  assert.equal(sent.length, 2);
+  assert.ok(sent.every((message) => message.persistedBeforeSend));
   const { body: listing } = await call('/staff/events/' + ids.today + '/attendees', { token: organizer });
   assert.deepEqual([listing.registered, listing.capacity, listing.checkedIn], [1, 1, 1]);
   assert.equal(listing.attendees[0].status, 'checked_in');
@@ -143,7 +176,8 @@ try {
         assert.equal(event.get('verificationNonce'), nonce);
         const registrations = await db.collection('registrations').where('eventId', '==', id).get();
         const reservations = await eventRef.collection('active_emails').get();
-        for (const doc of [...registrations.docs, ...reservations.docs, event]) {
+        const audit = await db.collection('audit_logs').where('eventId', '==', id).get();
+        for (const doc of [...registrations.docs, ...reservations.docs, ...audit.docs, event]) {
           batch.delete(doc.ref, { lastUpdateTime: doc.updateTime });
         }
       }

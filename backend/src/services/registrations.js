@@ -4,6 +4,8 @@ import { activeEmailId, createTicketCode, normalizeEmail } from '../domain/regis
 import { cleanText, isEmail, isTicketCode, parseRegistration } from '../domain/validation.js';
 import { HttpError } from '../middleware/http.js';
 import { availability, eventDetails, eventReference } from './events.js';
+import { notifyCommittedTicket } from './ticket-email.js';
+import { staffActor, writeAudit } from './audit.js';
 
 function ticketView(event, registration, waitlistPosition) {
   const { ticketCode, fullName, status } = registration;
@@ -20,13 +22,13 @@ function credentials(body) {
   return { ticketCode, email };
 }
 
-export async function register(db, eventId, body, waiting = false) {
+export async function register(db, eventId, body, { waiting = false, notify } = {}) {
   const { values, fields } = parseRegistration(body);
   if (Object.keys(fields).length) throw new HttpError(400, 'Check the highlighted fields.', fields);
   const eventRef = eventReference(db, eventId);
   const emailRef = eventRef.collection('active_emails').doc(activeEmailId(values.email));
 
-  return db.runTransaction(async (transaction) => {
+  const ticket = await db.runTransaction(async (transaction) => {
     const event = await transaction.get(eventRef);
     if (!event.exists || event.get('status') === 'draft') throw new HttpError(404, 'Event not found.');
     const now = Timestamp.now();
@@ -66,6 +68,8 @@ export async function register(db, eventId, body, waiting = false) {
     transaction.update(eventRef, { registeredCount: event.get('registeredCount') + 1 });
     return ticketView(event, registration);
   });
+  if (!waiting) await notifyCommittedTicket(notify, 'registration', values.email, ticket);
+  return ticket;
 }
 
 export async function findTicket(db, body) {
@@ -87,11 +91,11 @@ export function cancelOwnTicket(db, body) {
   return cancelRegistration(db, ticketCode, { email });
 }
 
-export async function cancelRegistration(db, ticketCode, { email, eventId, staffUid }) {
+export async function cancelRegistration(db, ticketCode, { email, eventId, staff }) {
   if (!isTicketCode(ticketCode)) throw missingTicket();
   const ref = db.collection('registrations').doc(ticketCode);
   // Locate the event for public cancellation, then verify the credentials again in the transaction.
-  if (!staffUid) {
+  if (!staff) {
     const current = (await ref.get()).data();
     if (!current || current.email !== email) throw missingTicket();
     eventId = current.eventId;
@@ -101,7 +105,7 @@ export async function cancelRegistration(db, ticketCode, { email, eventId, staff
     const event = await transaction.get(eventRef);
     const registration = (await transaction.get(ref)).data();
     if (!event.exists || !registration || registration.eventId !== eventId ||
-        (!staffUid && registration.email !== email)) throw missingTicket();
+        (!staff && registration.email !== email)) throw missingTicket();
     if (registration.status === 'cancelled') return ticketView(event, registration);
     if (registration.status === 'checked_in') throw new HttpError(409, 'Checked-in registrations cannot be cancelled.');
     if (!['confirmed', 'waitlisted'].includes(registration.status)) throw new HttpError(409, 'This registration cannot be cancelled.');
@@ -109,7 +113,7 @@ export async function cancelRegistration(db, ticketCode, { email, eventId, staff
     const emailRef = eventRef.collection('active_emails').doc(activeEmailId(registration.email));
     const reservation = await transaction.get(emailRef);
     if (reservation.get('registrationId') !== ticketCode) throw new HttpError(409, 'This registration changed. Refresh the ticket or attendee list.');
-    const cancelled = { status: 'cancelled', cancelledAt: Timestamp.now(), cancelledBy: staffUid ?? null };
+    const cancelled = { status: 'cancelled', cancelledAt: Timestamp.now(), cancelledBy: staff?.uid ?? null };
     const counts = { cancelledCount: (event.get('cancelledCount') ?? 0) + 1 };
     if (registration.status === 'waitlisted') {
       counts.waitlistedCount = event.get('waitlistedCount') - 1;
@@ -120,13 +124,18 @@ export async function cancelRegistration(db, ticketCode, { email, eventId, staff
     transaction.update(ref, cancelled);
     transaction.delete(emailRef);
     transaction.update(eventRef, counts);
+    writeAudit(db, transaction, {
+      actor: staff ? staffActor(staff) : { actorId: ref.id, actorType: 'attendee', actorRole: null },
+      action: 'registration_cancelled', targetId: ref.id, eventId,
+      details: { previousStatus: registration.status, status: 'cancelled' },
+    });
     return ticketView(event, { ...registration, ...cancelled });
   });
 }
 
-export async function promoteNext(db, eventId, expectedTicketCode, staffUid) {
+export async function promoteNext(db, eventId, expectedTicketCode, staff, notify) {
   const ref = eventReference(db, eventId);
-  return db.runTransaction(async (transaction) => {
+  const promoted = await db.runTransaction(async (transaction) => {
     const event = await transaction.get(ref);
     if (!event.exists) throw new HttpError(404, 'Event not found.');
     const status = availability(event.data(), new Date());
@@ -140,15 +149,21 @@ export async function promoteNext(db, eventId, expectedTicketCode, staffUid) {
     const ticketRef = db.collection('registrations').doc(next.id);
     const ticket = (await transaction.get(ticketRef)).data();
     if (ticket?.status !== 'waitlisted' || ticket.eventId !== eventId) throw new HttpError(409, 'The waitlist changed. Refresh and try again.');
-    const change = { status: 'confirmed', promotedAt: Timestamp.now(), promotedBy: staffUid };
+    const change = { status: 'confirmed', promotedAt: Timestamp.now(), promotedBy: staff.uid };
     transaction.update(ticketRef, change);
     transaction.delete(next.ref);
     transaction.update(ref, { registeredCount: event.get('registeredCount') + 1, waitlistedCount: event.get('waitlistedCount') - 1 });
-    return ticketView(event, { ...ticket, ...change });
+    writeAudit(db, transaction, {
+      actor: staffActor(staff), action: 'waitlist_promoted', targetId: ticketRef.id, eventId,
+      details: { previousStatus: 'waitlisted', status: 'confirmed' },
+    });
+    return { ticket: ticketView(event, { ...ticket, ...change }), email: ticket.email };
   });
+  await notifyCommittedTicket(notify, 'promotion', promoted.email, promoted.ticket);
+  return promoted.ticket;
 }
 
-export async function checkIn(db, eventId, ticketCodeInput, staffUid) {
+export async function checkIn(db, eventId, ticketCodeInput, staff) {
   const ticketCode = cleanText(ticketCodeInput);
   const invalid = (reason) => ({ result: 'invalid', reason });
   if (!isTicketCode(ticketCode)) return invalid('format');
@@ -170,13 +185,17 @@ export async function checkIn(db, eventId, ticketCodeInput, staffUid) {
       return { result: 'wrong_day', eventDay: manilaDate(event.get('startsAt').toDate()) };
     }
 
-    transaction.update(registrationRef, { status: 'checked_in', checkedInAt: now, checkedInBy: staffUid });
+    transaction.update(registrationRef, { status: 'checked_in', checkedInAt: now, checkedInBy: staff.uid });
     transaction.update(eventRef, { checkedInCount: event.get('checkedInCount') + 1 });
+    writeAudit(db, transaction, {
+      actor: staffActor(staff), action: 'checked_in', targetId: registrationRef.id, eventId,
+      details: { previousStatus: 'confirmed', status: 'checked_in' },
+    });
     return { result: 'checked_in', fullName: registration.fullName, checkedInAt: now.toDate().toISOString() };
   });
 }
 
-export async function undoCheckIn(db, eventId, body, staffUid) {
+export async function undoCheckIn(db, eventId, body, staff) {
   const ticketCode = cleanText(body?.ticketCode);
   if (!isTicketCode(ticketCode)) throw missingTicket();
   const eventRef = eventReference(db, eventId);
@@ -192,11 +211,15 @@ export async function undoCheckIn(db, eventId, body, staffUid) {
     }
     const undoneAt = Timestamp.now();
     transaction.create(historyRef, {
-      undoneAt, undoneBy: staffUid, eventId,
+      undoneAt, undoneBy: staff.uid, eventId,
       previousCheckedInAt: registration.checkedInAt, previousCheckedInBy: registration.checkedInBy,
     });
     transaction.update(ticketRef, { status: 'confirmed', checkedInAt: null, checkedInBy: null });
     transaction.update(eventRef, { checkedInCount: event.get('checkedInCount') - 1 });
+    writeAudit(db, transaction, {
+      actor: staffActor(staff), action: 'check_in_undone', targetId: ticketRef.id, eventId,
+      details: { previousStatus: 'checked_in', status: 'confirmed' },
+    });
     return { result: 'undone' };
   });
 }

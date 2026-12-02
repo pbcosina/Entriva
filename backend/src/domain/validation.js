@@ -9,7 +9,7 @@ export function isEventId(value) {
 }
 
 export function isTicketCode(value) {
-  return /^ENT-[0-9A-F]{24}$/.test(value);
+  return typeof value === 'string' && /^ENT-(?:[0-9A-F]{24}|[0-9A-F]{32})$/.test(value);
 }
 
 export function isEmail(value) {

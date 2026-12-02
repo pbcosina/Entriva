@@ -20,7 +20,7 @@ export function TicketLookupPage() {
     const code = values.ticketCode.trim();
     const email = values.email.trim();
     if (!code) validation.ticketCode = 'Enter your ticket code.';
-    else if (!/^ENT-[0-9A-F]{24}$/.test(code)) validation.ticketCode = 'Copy the complete code, including ENT- and the 24 characters that follow.';
+    else if (!/^ENT-(?:[0-9A-F]{24}|[0-9A-F]{32})$/.test(code)) validation.ticketCode = 'Copy the complete ticket code, including the ENT- prefix.';
     if (!email) validation.email = 'Enter the email you registered with.';
     else if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) validation.email = 'Enter a valid email address.';
     setFields(validation);

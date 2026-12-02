@@ -131,6 +131,7 @@
   .dashboard-metrics dt { @apply text-sm text-muted; }
   .dashboard-metrics dd { @apply mt-1 text-lg font-semibold tabular-nums; }
   .check-in-count { @apply rounded-lg bg-positive-bg px-3 py-2 text-sm font-semibold tabular-nums text-positive; }
+  .camera-preview { @apply aspect-video w-full rounded-lg bg-ink object-contain; }
   .attendees-table { @apply min-w-[48rem]; }
   .attendees-table th, .attendees-table td { @apply align-top; }
   .attendees-table td:nth-child(2), .attendees-table td:nth-child(4) { @apply wrap-anywhere; }

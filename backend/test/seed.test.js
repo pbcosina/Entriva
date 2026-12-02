@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { makeSeedEvents, demoStaff, legacyDemoName, seedTag } from '../scripts/seed-data.js';
+import { makeSeedEvents, demoStaff } from '../scripts/seed-data.js';
 import { manilaDate, manilaEventInstant } from '../src/domain/manila-time.js';
 import { activeEmailId } from '../src/domain/registration-keys.js';
 
@@ -29,7 +29,7 @@ test('seed has a 30-seat Cebu meetup and a full event with unique fictional regi
     assert.equal(registration.status, 'confirmed');
     assert.match(registration.email, /@entriva\.example$/);
     assert.match(registration.mobile, /^09\d{9}$/);
-    assert.match(registration.ticketCode, /^ENT-[0-9A-F]{24}$/);
+    assert.match(registration.ticketCode, /^ENT-[0-9A-F]{32}$/);
   }
   assert.deepEqual(demoStaff.map(({ role }) => role), ['organizer', 'door_staff']);
   assert.equal(activeEmailId(' Person@entriva.example '), activeEmailId('person@entriva.example'));
@@ -40,13 +40,4 @@ test('seed has a 30-seat Cebu meetup and a full event with unique fictional regi
   assert.deepEqual(practice.registrations.filter(({ status }) => status === 'waitlisted').map(({ waitlistSequence }) => waitlistSequence), [1, 2, 3]);
   assert.equal(practice.event.waitlistedCount, 3);
   assert.equal(practice.event.registeredCount, practice.event.capacity);
-});
-
-test('legacy personalization is confined to original seed identities', () => {
-  const row = { seedTag, eventId: seedTag + '-cebu-cosplay-social-2026-11-29', fullName: 'Entriva Demo Attendee 1',
-    email: 'demo.attendee1@entriva.example', mobile: '09000000001' };
-  assert.equal(legacyDemoName(row), 'Lily Villacorta');
-  assert.equal(legacyDemoName({ ...row, fullName: 'Marishka Tuazon' }), null);
-  assert.equal(legacyDemoName({ ...row, eventId: 'real-event' }), null);
-  assert.equal(legacyDemoName({ ...row, email: 'different@entriva.example' }), null);
 });

@@ -2,6 +2,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { isEventId } from '../domain/validation.js';
 import { eventStatus, parseEvent } from '../domain/event-input.js';
 import { HttpError } from '../middleware/http.js';
+import { staffActor, writeAudit } from './audit.js';
 
 export function eventReference(db, id) {
   if (!isEventId(id)) throw new HttpError(404, 'Event not found.');
@@ -72,19 +73,31 @@ export async function getManagedEvent(db, eventId) {
   return managedEvent(await readEvent((ref) => ref.get(), eventReference(db, eventId)));
 }
 
-export async function createEvent(db, body, uid) {
+export async function createEvent(db, body, staff) {
   const values = parseEvent(body);
   const ref = db.collection('events').doc();
   const now = Timestamp.now();
-  await ref.create({
+  const batch = db.batch();
+  batch.create(ref, {
     id: ref.id, ...values, registeredCount: 0, checkedInCount: 0,
     waitlistedCount: 0, cancelledCount: 0, lastWaitlistSequence: 0,
-    createdAt: now, updatedAt: now, createdBy: uid,
+    createdAt: now, updatedAt: now, createdBy: staff.uid,
   });
+  const audit = { actor: staffActor(staff), targetId: ref.id, eventId: ref.id };
+  writeAudit(db, batch, { ...audit, action: 'event_created', details: { status: values.status, capacity: values.capacity } });
+  const statusAction = eventStatusAction(values.status);
+  if (statusAction) writeAudit(db, batch, { ...audit, action: statusAction, details: { status: values.status } });
+  await batch.commit();
   return { id: ref.id };
 }
 
-async function editEvent(db, eventId, values) {
+function eventStatusAction(status) {
+  if (status === 'published') return 'event_published';
+  if (status === 'closed') return 'event_closed';
+  return null;
+}
+
+async function editEvent(db, eventId, values, staff) {
   const ref = eventReference(db, eventId);
   await db.runTransaction(async (transaction) => {
     const snapshot = await readEvent((event) => transaction.get(event), ref);
@@ -100,13 +113,24 @@ async function editEvent(db, eventId, values) {
         change[key] = snapshot.get(key);
       }
     }
+    const fields = Object.keys(values)
+      .filter((key) => change[key] !== snapshot.get(key) && !change[key]?.isEqual?.(snapshot.get(key)));
+    if (!fields.length) return;
     transaction.update(ref, change);
+    const audit = { actor: staffActor(staff), targetId: ref.id, eventId: ref.id };
+    const statusAction = fields.includes('status') && eventStatusAction(values.status);
+    if (!statusAction || fields.length > 1) {
+      writeAudit(db, transaction, { ...audit, action: 'event_edited', details: { fields } });
+    }
+    if (statusAction) {
+      writeAudit(db, transaction, { ...audit, action: statusAction, details: { previousStatus: snapshot.get('status'), status: values.status } });
+    }
   });
   return { id: ref.id };
 }
 
-export const updateEvent = (db, eventId, body) => editEvent(db, eventId, parseEvent(body));
-export const updateEventStatus = (db, eventId, status) => editEvent(db, eventId, { status: eventStatus(status) });
+export const updateEvent = (db, eventId, body, staff) => editEvent(db, eventId, parseEvent(body), staff);
+export const updateEventStatus = (db, eventId, status, staff) => editEvent(db, eventId, { status: eventStatus(status) }, staff);
 
 function eventCounts(snapshot) {
   const { capacity, registeredCount, checkedInCount, waitlistedCount = 0, cancelledCount = 0 } = snapshot.data();
