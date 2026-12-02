@@ -78,6 +78,52 @@ test('audit pages include older records, apply both filters and retain organizer
   assert.ok(filtered.entries.every(({ eventId, action }) => eventId === 'event-a' && action === 'event_published'));
 });
 
+test('paged audit resolves names only for referenced records and retains IDs and details', async (t) => {
+  const fixture = fixtures();
+  const ticketCode = 'ENT-0123456789ABCDEF0123456789ABCDEF';
+  const details = { previousStatus: 'confirmed', status: 'checked_in' };
+  fixture.logs.push(
+    { id: 'self', createdAt: Timestamp.fromMillis(114_000), eventId: 'event-a', action: 'registration_cancelled',
+      actorType: 'attendee', actorId: ticketCode, targetId: ticketCode },
+    { id: 'staff', createdAt: Timestamp.fromMillis(113_000), eventId: 'event-a', action: 'checked_in',
+      actorType: 'staff', actorId: 'staff-a', actorRole: 'door_staff', targetId: ticketCode, details },
+    { id: 'missing', createdAt: Timestamp.fromMillis(115_000), eventId: null, action: 'staff_permissions_changed',
+      actorType: 'staff', actorId: 'staff-a', actorRole: 'organizer', targetId: 'missing-staff' },
+  );
+  const originalCollection = fixture.db.collection;
+  fixture.db.collection = (collection) => {
+    if (collection === 'registrations') return { doc: (id) => ({ id }) };
+    if (collection === 'staff_users') return {
+      doc: (id) => ({ id, get: originalCollection(collection).doc(id).get }),
+    };
+    return originalCollection(collection);
+  };
+  const reads = new Map();
+  fixture.db.getAll = async (...args) => {
+    const { fieldMask } = args.pop();
+    reads.set(fieldMask.join(','), args.map(({ id }) => id));
+    const names = { 'staff-a': 'Jamie Organizer', [ticketCode]: 'Casey Attendee' };
+    return args.map(({ id }) => ({ id, get: () => names[id] }));
+  };
+  const request = await serve(t, fixture);
+  const response = await request('/staff/audit?page=1', 'organizer');
+  const { entries } = await response.json();
+  assert.deepEqual(reads.get('name'), ['staff-a', 'missing-staff']);
+  assert.deepEqual(reads.get('fullName'), [ticketCode]);
+  assert.equal(entries[0].targetName, null);
+  assert.equal(entries[0].targetId, 'missing-staff');
+  assert.equal(entries[1].actorName, 'Casey Attendee');
+  assert.equal(entries[2].actorName, 'Jamie Organizer');
+  assert.equal(entries[2].actorId, 'staff-a');
+  assert.equal(entries[2].targetName, 'Casey Attendee');
+  assert.equal(entries[2].targetId, ticketCode);
+  assert.deepEqual(entries[2].details, details);
+  fixture.db.getAll = async () => { throw new Error('Lookup unavailable'); };
+  const fallback = await (await request('/staff/audit?page=1', 'organizer')).json();
+  assert.equal(fallback.entries[2].actorName, null);
+  assert.equal(fallback.entries[2].targetId, ticketCode);
+});
+
 test('organizer status changes guard against stale events and leave legacy requests supported', async (t) => {
   const fixture = fixtures();
   const request = await serve(t, fixture);

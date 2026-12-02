@@ -1,5 +1,5 @@
 import { FieldValue } from 'firebase-admin/firestore';
-import { isEventId } from '../domain/validation.js';
+import { cleanText, isEventId, isTicketCode } from '../domain/validation.js';
 import { HttpError } from '../middleware/http.js';
 
 export function staffActor({ uid, role }) {
@@ -19,6 +19,47 @@ export async function listAudit(db) {
 function auditEntry(doc) {
   const { createdAt, ...entry } = doc.data();
   return { ...entry, createdAt: createdAt.toDate().toISOString() };
+}
+
+function targetKind(entry) {
+  if (entry.action === 'staff_created' || entry.action === 'staff_permissions_changed') return 'staff';
+  if (entry.targetId !== entry.eventId && isTicketCode(entry.targetId)) return 'attendee';
+  return null;
+}
+
+async function readNames(db, collection, field, ids) {
+  if (!ids.size) return new Map();
+  try {
+    const reference = db.collection(collection);
+    const snapshots = await db.getAll(...Array.from(ids, (id) => reference.doc(id)), { fieldMask: [field] });
+    return new Map(snapshots.map((doc) => [doc.id, cleanText(doc.get(field))]));
+  } catch {
+    // IDs still identify entries if the display-name lookup is unavailable.
+    return new Map();
+  }
+}
+
+async function withDisplayNames(db, docs) {
+  const entries = docs.map(auditEntry);
+  const staff = new Set();
+  const attendees = new Set();
+  for (const entry of entries) {
+    if (entry.actorType === 'staff' && isEventId(entry.actorId)) staff.add(entry.actorId);
+    if (entry.actorType === 'attendee' && isTicketCode(entry.actorId)) attendees.add(entry.actorId);
+    const kind = targetKind(entry);
+    if (kind === 'staff' && isEventId(entry.targetId)) staff.add(entry.targetId);
+    if (kind === 'attendee') attendees.add(entry.targetId);
+  }
+  const [staffNames, attendeeNames] = await Promise.all([
+    readNames(db, 'staff_users', 'name', staff),
+    readNames(db, 'registrations', 'fullName', attendees),
+  ]);
+  const names = new Map([['staff', staffNames], ['attendee', attendeeNames]]);
+  return entries.map((entry) => ({
+    ...entry,
+    actorName: names.get(entry.actorType)?.get(entry.actorId) || null,
+    targetName: names.get(targetKind(entry))?.get(entry.targetId) || null,
+  }));
 }
 
 export async function listAuditPage(db, { page, pageSize = '10', action = '', eventId = '' }) {
@@ -43,12 +84,12 @@ export async function listAuditPage(db, { page, pageSize = '10', action = '', ev
       });
     const current = currentPage(matches.length);
     const start = (current - 1) * size;
-    return { entries: matches.slice(start, start + size).map(auditEntry), total: matches.length, page: current };
+    return { entries: await withDisplayNames(db, matches.slice(start, start + size)), total: matches.length, page: current };
   }
 
   const ordered = logs.orderBy('createdAt', 'desc');
   const { count: total } = (await ordered.count().get()).data();
   const current = currentPage(total);
   const snapshot = total && await ordered.offset((current - 1) * size).limit(size).get();
-  return { entries: snapshot ? snapshot.docs.map(auditEntry) : [], total, page: current };
+  return { entries: snapshot ? await withDisplayNames(db, snapshot.docs) : [], total, page: current };
 }

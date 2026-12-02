@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pagination } from '../components/Pagination.jsx';
 import { EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
-import { formatDateTime } from '../services/dates.js';
+import { formatCompactDate, formatTime } from '../services/dates.js';
 import { useStaffSession } from '../services/staffSession.jsx';
 import { useResource } from '../services/useResource.js';
 
@@ -11,6 +11,69 @@ const labels = {
   checked_in: 'Checked in', check_in_undone: 'Check-in undone', staff_created: 'Staff account created',
   staff_permissions_changed: 'Staff access changed',
 };
+
+const columns = ['Date & time', 'Action', 'Performed by', 'Role', 'Target', 'Details'];
+const roles = { organizer: 'Organizer', door_staff: 'Door staff', attendee: 'Attendee' };
+const actionTones = {
+  event_published: 'open', checked_in: 'open', waitlist_promoted: 'open',
+  event_closed: 'full', registration_cancelled: 'full', check_in_undone: 'full',
+};
+const words = (value) => String(value).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replaceAll('_', ' ');
+const fieldNames = { startsAt: 'start time', endsAt: 'end time' };
+const label = (value) => {
+  const text = words(value);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+function detailLines(details = {}) {
+  const { previousStatus, status, previousRole, role, fields, ...rest } = details ?? {};
+  const lines = [];
+  if (status) lines.push(previousStatus ? 'Status changed from ' + label(previousStatus) + ' to ' + label(status) : 'Status set to ' + label(status));
+  if (role) lines.push(previousRole ? 'Role changed from ' + label(previousRole) + ' to ' + label(role) : 'Role set to ' + label(role));
+  if (Array.isArray(fields) && fields.length) lines.push('Updated ' + fields.map((field) => fieldNames[field] || words(field)).join(', '));
+  for (const [key, value] of Object.entries(rest)) {
+    lines.push(label(key) + ' · ' + (typeof value === 'object' ? JSON.stringify(value) : String(value)));
+  }
+  return lines;
+}
+
+function AuditCell({ column, children, heading = false }) {
+  const Cell = heading ? 'th' : 'td';
+  return <Cell scope={heading ? 'row' : undefined} role={heading ? 'rowheader' : 'cell'}>
+    <span className="audit-cell-label" aria-hidden="true">{columns[column]}</span>
+    <div className="min-w-0 wrap-anywhere">{children}</div>
+  </Cell>;
+}
+
+function AuditRow({ entry, eventTitle }) {
+  const eventTarget = entry.eventId && entry.targetId === entry.eventId;
+  const actor = entry.actorName || entry.actorId || '—';
+  const target = (eventTarget && eventTitle) || entry.targetName || entry.targetId || '—';
+  const action = labels[entry.action] || label(entry.action);
+  const role = roles[entry.actorRole || entry.actorType] || (entry.actorRole ? label(entry.actorRole) : '—');
+  const details = detailLines(entry.details);
+  return (
+    <tr role="row">
+      <AuditCell column={0}>
+        <time dateTime={entry.createdAt} className="whitespace-nowrap">
+          {formatCompactDate(entry.createdAt)}
+          <span className="text-muted max-lg:ml-2 lg:block">{formatTime(entry.createdAt)}</span>
+        </time>
+      </AuditCell>
+      <AuditCell column={1} heading><span className={'badge badge-' + (actionTones[entry.action] || 'closed')}>{action}</span></AuditCell>
+      <AuditCell column={2}><span title={entry.actorName ? entry.actorId : undefined}>{actor}</span></AuditCell>
+      <AuditCell column={3}>{role}</AuditCell>
+      <AuditCell column={4}>
+        <span className="font-medium" title={target !== entry.targetId ? entry.targetId : undefined}>{target}</span>
+        {entry.eventId && !eventTarget && <span className="block text-xs text-muted" title={entry.eventId}>{eventTitle || entry.eventId}</span>}
+      </AuditCell>
+      <AuditCell column={5}>
+        {details.length ? <ul className="space-y-1 text-muted">{details.map((detail, index) => <li key={index}>{detail}</li>)}</ul>
+          : <span className="text-muted">—</span>}
+      </AuditCell>
+    </tr>
+  );
+}
 
 export function AuditPage() {
   const { user } = useStaffSession();
@@ -26,7 +89,7 @@ export function AuditPage() {
   const titles = new Map((events.data?.events || []).map((event) => [event.id, event.title]));
 
   return (
-    <section className="container-shell page-section">
+    <section className="container-shell page-section max-sm:py-7">
       <h1>Audit log</h1>
       <p className="page-intro">Review staff and registration activity. Times are shown in Cebu time.</p>
       <div className="mt-5 grid max-w-2xl gap-3 sm:grid-cols-2">
@@ -48,21 +111,17 @@ export function AuditPage() {
       {audit.loading && <LoadingNotice>Loading audit records…</LoadingNotice>}
       {audit.error && <ErrorNotice retry={audit.retry}>{audit.error.message}</ErrorNotice>}
       {audit.data && (audit.data.entries.length ? (
-        <ol className="panel mt-5 divide-y divide-line">
-          {audit.data.entries.map((entry) => (
-            <li key={entry.id} className="grid gap-2 py-3 sm:grid-cols-[1fr_2fr]">
-              <div>
-                <p className="font-semibold">{labels[entry.action] || entry.action}</p>
-                <time dateTime={entry.createdAt} className="text-sm text-muted">{formatDateTime(entry.createdAt)}</time>
-              </div>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                {entry.eventId && <><dt>Event</dt><dd className="wrap-anywhere text-muted">{titles.get(entry.eventId) || entry.eventId}</dd></>}
-                <dt>Actor</dt><dd className="wrap-anywhere text-muted">{entry.actorRole === 'organizer' ? 'Organizer' : entry.actorRole === 'door_staff' ? 'Door staff' : 'Attendee'} · {entry.actorId}</dd>
-                <dt>Target</dt><dd className="wrap-anywhere text-muted">{entry.targetId}</dd>
-              </dl>
-            </li>
-          ))}
-        </ol>
+        <div className="audit-frame mt-5">
+          <table className="data-table audit-table" role="table">
+            <caption className="sr-only">Audit log. Times are shown in Cebu time.</caption>
+            <thead role="rowgroup"><tr role="row">
+              {columns.map((column) => <th key={column} scope="col" role="columnheader">{column}</th>)}
+            </tr></thead>
+            <tbody role="rowgroup">
+              {audit.data.entries.map((entry) => <AuditRow key={entry.id} entry={entry} eventTitle={titles.get(entry.eventId)} />)}
+            </tbody>
+          </table>
+        </div>
       ) : <EmptyNotice title={action || eventId ? 'No matching actions' : 'No audit activity yet'}>
         {action || eventId ? 'Try a different action or event.' : 'New activity will appear here.'}
       </EmptyNotice>)}

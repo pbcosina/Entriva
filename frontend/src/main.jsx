@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { Ticket } from 'lucide-react';
 import { OrganizerOnly, StaffLayout } from './components/staff.jsx';
+import { ToastProvider } from './components/Toast.jsx';
 import { AttendeesPage } from './pages/AttendeesPage.jsx';
 import { AuditPage } from './pages/AuditPage.jsx';
 import { StaffAccountsPage } from './pages/StaffAccountsPage.jsx';
@@ -80,4 +81,4 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<BrowserRouter><App /></BrowserRouter>);
+createRoot(document.getElementById('root')).render(<BrowserRouter><ToastProvider><App /></ToastProvider></BrowserRouter>);

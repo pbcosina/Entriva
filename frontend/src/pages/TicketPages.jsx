@@ -3,6 +3,7 @@ import { Copy, Download } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { EventFacts, RegistrationBadge } from '../components/events.jsx';
+import { useToast } from '../components/Toast.jsx';
 import { ConfirmDialog, CooldownNotice, ErrorNotice, Field } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { copyTicketCode, downloadTicket, ticketHasQr } from '../services/ticketExport.js';
@@ -70,10 +71,10 @@ export function TicketLookupPage() {
 export function TicketPage() {
   const { state } = useLocation();
   const navigate = useNavigate();
+  const notify = useToast();
   const [confirming, setConfirming] = useState(false);
   const [format, setFormat] = useState('png');
   const [downloading, setDownloading] = useState(false);
-  const [notice, setNotice] = useState(null);
   const qr = useRef(null);
   const code = useRef(null);
   const ticket = state?.ticket;
@@ -90,7 +91,7 @@ export function TicketPage() {
   async function copy() {
     try {
       await copyTicketCode(ticket.ticketCode);
-      setNotice({ ticket, message: 'Ticket code copied.' });
+      notify('success', 'Ticket code copied.');
     } catch {
       if (!code.current) return;
       const selection = window.getSelection();
@@ -98,18 +99,17 @@ export function TicketPage() {
       range.selectNodeContents(code.current);
       selection?.removeAllRanges();
       selection?.addRange(range);
-      setNotice({ ticket, error: true, message: 'Could not copy the ticket code. Select and copy it manually.' });
+      notify('error', 'Could not copy the ticket code. Select and copy it manually.');
     }
   }
 
   async function download() {
     setDownloading(true);
-    setNotice(null);
     try {
       await downloadTicket(ticket, format, qr.current);
-      setNotice({ ticket, message: format.toUpperCase() + ' ticket download started.' });
+      notify('info', format.toUpperCase() + ' ticket download started.');
     } catch {
-      setNotice({ ticket, error: true, message: 'Could not download your ticket. Try again.' });
+      notify('error', 'Could not download your ticket. Try again.');
     } finally {
       setDownloading(false);
     }
@@ -148,8 +148,6 @@ export function TicketPage() {
           <Download size={17} aria-hidden="true" /> {downloading ? 'Preparing ticket…' : 'Download ticket'}
         </button>
       </div>
-      {notice?.ticket === ticket && (notice.error ? <ErrorNotice>{notice.message}</ErrorNotice>
-        : <p className="status status-success mt-3 max-w-lg" role="status">{notice.message}</p>)}
       <div className="mt-5 flex flex-wrap items-center gap-4">
         <Link className="text-link" to="/find-ticket">{ticket.status === 'waitlisted' ? 'Check current status' : 'Find another ticket'}</Link>
         {canCancel && <button type="button" className="button button-secondary" onClick={() => setConfirming(true)}>Cancel registration</button>}
@@ -159,6 +157,7 @@ export function TicketPage() {
         danger rateLimit={ticketRateLimit} label="Cancel registration" onClose={() => setConfirming(false)}
         onConfirm={async ({ email }) => {
           const cancelled = await request('/tickets/cancel', { data: { ticketCode: ticket.ticketCode, email } });
+          notify('success', 'Registration cancelled.');
           navigate('/ticket', { replace: true, state: { ticket: cancelled } });
         }}
       >

@@ -3,6 +3,7 @@ import { ScanLine } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { EventPicker } from '../components/staff.jsx';
 import { CameraScanner } from '../components/CameraScanner.jsx';
+import { useToast } from '../components/Toast.jsx';
 import { ConfirmDialog, CooldownNotice, ErrorNotice, Field } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { formatDate, formatDateTime } from '../services/dates.js';
@@ -17,13 +18,11 @@ function CheckInResult({ value }) {
     wrong_event: 'This ticket belongs to a different event. Check the event you selected.',
   };
   const results = {
-    checked_in: ['success', 'Checked in', value.fullName],
     already_checked_in: ['warning', 'Already checked in', value.checkedInAt && 'First check-in: ' + formatDateTime(value.checkedInAt) + ' (Cebu time)'],
     invalid: ['error', 'Invalid ticket', invalidExplanation[value.reason] || 'Check the code and the selected event.'],
     wrong_day: ['error', 'Check-in is closed today', value.eventDay && 'Check-in is available on ' + formatDate(value.eventDay + 'T00:00:00+08:00') + ' (Cebu time).'],
     waitlisted: ['error', 'On waitlist — not confirmed', 'An organizer must confirm a spot before this attendee can enter.'],
     cancelled: ['error', 'Cancelled', 'This registration was cancelled.'],
-    undone: ['success', 'Check-in undone', 'The ticket is Confirmed and can be checked in again.'],
   };
   const [tone, title, text] = results[value.result];
   return (
@@ -36,6 +35,7 @@ function CheckInResult({ value }) {
 
 export function CheckInPage() {
   const { user, staff } = useStaffSession();
+  const notify = useToast();
   const cooldown = useCooldown('staff-check-in:' + staff.uid);
   const events = useResource('/staff/events', user);
   const [params, setParams] = useSearchParams();
@@ -82,7 +82,8 @@ export function CheckInPage() {
       const value = await request('/staff/events/' + encodeURIComponent(selected) + '/check-in', {
         user, data: { ticketCode },
       });
-      setResult({ ...value, fromCamera });
+      if (value.result === 'checked_in') notify('success', 'Checked in', [value.fullName]);
+      else setResult({ ...value, fromCamera });
       if (staff.role === 'organizer' && ['checked_in', 'already_checked_in'].includes(value.result)) {
         setUndoTicket({ ticketCode, checkedInAt: value.checkedInAt });
       }
@@ -137,11 +138,12 @@ export function CheckInPage() {
           title="Undo this check-in?" description="This ticket will return to Confirmed and can be checked in again."
           label="Undo check-in" onClose={() => setUndoing(false)}
           onConfirm={async () => {
-            const value = await request('/staff/events/' + encodeURIComponent(selected) + '/undo-check-in', {
+            await request('/staff/events/' + encodeURIComponent(selected) + '/undo-check-in', {
               user, data: undoTicket,
             });
             setUndoTicket(null);
-            setResult(value);
+            setResult(null);
+            notify('success', 'Check-in undone.', ['The ticket can be checked in again.']);
             counts.retry();
           }}
         />}

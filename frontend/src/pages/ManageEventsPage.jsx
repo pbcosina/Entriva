@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, Pencil, Plus } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
+import { useToast } from '../components/Toast.jsx';
 import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { eventInputTimes, eventTime, formatCompactDate } from '../services/dates.js';
@@ -22,9 +23,9 @@ const editPath = (id) => '/staff/events/' + encodeURIComponent(id) + '/edit';
 
 export function ManageEventsPage() {
   const { user } = useStaffSession();
+  const notify = useToast();
   const { data, loading, error, retry } = useResource(endpoint, user);
   const [action, setAction] = useState(null);
-  const [notice, setNotice] = useState(null);
   const [tab, setTab] = useState('');
   const [search, setSearch] = useState('');
   const [selection, setSelection] = useState([]);
@@ -74,13 +75,14 @@ export function ManageEventsPage() {
       })));
       for (const [index, result] of results.entries()) {
         if (result.status === 'rejected') {
-          const { id, title } = batch[index];
-          failures.push({ id, title, message: result.reason.message });
+          failures.push(batch[index].title + ' — ' + result.reason.message);
         }
       }
     }
     const changed = targets.length - failures.length;
-    setNotice({ changed, failures, status });
+    const message = changed + (changed === 1 ? ' event ' : ' events ') + (status === 'published' ? 'published.' : 'closed.');
+    notify(failures.length ? (changed ? 'warning' : 'error') : 'success',
+      failures.length ? message + ' ' + failures.length + ' failed.' : message, failures);
     setSelection([]);
     retry();
   }
@@ -91,12 +93,6 @@ export function ManageEventsPage() {
         <div><h1>Manage events</h1><p className="page-intro">Create drafts, publish events, and close registration.</p></div>
         <Link className="button" to="/staff/events/new"><Plus size={17} aria-hidden="true" /> New event</Link>
       </div>
-      {notice && <div className={'status mt-5 status-' + (notice.failures.length ? (notice.changed ? 'warning' : 'error') : 'success')} role="status">
-        <p>{notice.changed} {notice.changed === 1 ? 'event' : 'events'} {notice.status === 'published' ? 'published' : 'closed'}.{notice.failures.length > 0 && ' ' + notice.failures.length + ' failed.'}</p>
-        {notice.failures.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">
-          {notice.failures.map(({ title, message, id }) => <li key={id} className="wrap-anywhere">{title} — {message}</li>)}
-        </ul>}
-      </div>}
       {loading && <LoadingNotice>Loading events…</LoadingNotice>}
       {error && <ErrorNotice retry={retry}>{error.message}</ErrorNotice>}
       {data && <>
@@ -123,7 +119,8 @@ export function ManageEventsPage() {
               onClick={() => setAction({ targets: drafts, status: 'published', bulk: true })}>Publish ({drafts.length})</button>
             <button className="button button-secondary" type="button" disabled={!published.length}
               onClick={() => setAction({ targets: published, status: 'closed', bulk: true })}>Close registration ({published.length})</button>
-            {selected.length === 1 && <Link className="button button-secondary" to={editPath(selected[0].id)}>Edit</Link>}
+            {selected.length === 1 && <Link className="button button-secondary icon-button" to={editPath(selected[0].id)}
+              title="Edit" aria-label={'Edit ' + selected[0].title}><Pencil size={17} aria-hidden="true" /></Link>}
             <button className="button button-secondary" type="button" onClick={() => setSelection([])}>Clear selection</button>
           </div>}
           {rows.length ? <>
@@ -146,11 +143,11 @@ export function ManageEventsPage() {
                     <td>{event.registeredCount} / {event.capacity}</td>
                     <td><span className={'badge ' + (event.status === 'published' ? 'badge-open' : 'badge-closed')}>{labels[event.status]}</span></td>
                     <td><div className="event-row-actions">
-                      <Link className="text-link" aria-label={'Edit ' + event.title} to={editPath(event.id)}>Edit</Link>
                       {event.status === 'draft' && <button className="text-link" type="button" aria-label={'Publish ' + event.title}
                         onClick={() => setAction({ targets: [event], status: 'published' })}>Publish</button>}
                       {event.status === 'published' && <button className="text-link" type="button" aria-label={'Close registration for ' + event.title}
                         onClick={() => setAction({ targets: [event], status: 'closed' })}>Close registration</button>}
+                      {event.status === 'closed' && <span className="text-muted">—</span>}
                     </div></td>
                   </tr>
                 ))}</tbody>
@@ -191,6 +188,7 @@ const inputs = [
 
 function EventForm({ event }) {
   const { user } = useStaffSession();
+  const notify = useToast();
   const navigate = useNavigate();
   const [fields, setFields] = useState({});
   const [error, setError] = useState('');
@@ -208,10 +206,16 @@ function EventForm({ event }) {
       await request(event ? endpoint + '/' + event.id : endpoint, {
         user, data, method: event ? 'PUT' : 'POST',
       });
+      let message = event ? 'Event updated.' : 'Event created.';
+      if (data.status === 'published' && event?.status !== 'published') message = event ? 'Event published.' : 'Event created and published.';
+      if (event?.status === 'published' && data.status === 'closed') message = 'Registration closed.';
+      notify('success', message);
       navigate('/staff/events', { replace: true });
     } catch (failure) {
-      setFields(failure.fields || {});
-      setError(failure.message);
+      const validation = failure.fields || {};
+      setFields(validation);
+      if (Object.keys(validation).length) setError(failure.message);
+      else notify('error', failure.message);
     } finally {
       setPending(false);
     }

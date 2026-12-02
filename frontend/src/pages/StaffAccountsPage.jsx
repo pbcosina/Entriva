@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
+import { useToast } from '../components/Toast.jsx';
 import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { useStaffSession } from '../services/staffSession.jsx';
@@ -83,18 +84,17 @@ function StaffAccount({ account, isSelf, onEdit }) {
 
 export function StaffAccountsPage() {
   const session = useStaffSession();
+  const notify = useToast();
   const { user, staff } = session;
   const accounts = useResource(endpoint, user);
   const pagination = usePagination(accounts.data?.accounts.length || 0);
   const [edit, setEdit] = useState(null);
-  const [notice, setNotice] = useState('');
   return (
     <section className="container-shell page-section">
       <h1>Staff accounts</h1>
       <p className="page-intro">Create staff sign-ins and control who can access check-in and organizer tools.</p>
-      {notice && <p className="status status-success mt-5" role="status">{notice}</p>}
       <StaffForm user={user} onCreated={(account) => {
-        setNotice('Account created for ' + account.username + '.');
+        notify('success', 'Account created for ' + account.username + '.');
         accounts.retry();
       }} />
       <h2 className="mt-8">Existing accounts</h2>
@@ -116,7 +116,7 @@ export function StaffAccountsPage() {
           await request(endpoint + '/' + encodeURIComponent(edit.account.uid), {
             user, method: 'PUT', data: { role: edit.role, status: edit.status },
           });
-          setNotice('Staff access updated.');
+          notify('success', 'Staff access updated.');
           accounts.retry();
           if (edit.account.uid === staff.uid) session.retry();
         }}

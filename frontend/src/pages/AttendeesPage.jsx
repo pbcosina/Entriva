@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { RegistrationBadge } from '../components/events.jsx';
 import { EventPicker } from '../components/staff.jsx';
 import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
+import { useToast } from '../components/Toast.jsx';
 import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { formatDateTime } from '../services/dates.js';
@@ -94,10 +95,10 @@ function AttendeeTable({ data, onAction }) {
 
 export function AttendeesPage() {
   const { user } = useStaffSession();
+  const notify = useToast();
   const events = useResource('/staff/manage/events', user);
   const [params, setParams] = useSearchParams();
   const [action, setAction] = useState(null);
-  const [notice, setNotice] = useState('');
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const eventId = params.get('event') || '';
@@ -119,7 +120,7 @@ export function AttendeesPage() {
     } else {
       await request(endpoint + '/undo-check-in', { user, data: { ticketCode: row.ticketCode, checkedInAt: row.checkedInAt } });
     }
-    setNotice(config[type][3]);
+    notify('success', config[type][3]);
     attendees.retry();
   }
 
@@ -148,7 +149,6 @@ export function AttendeesPage() {
       <div className="mt-5 flex flex-wrap items-end gap-3">
         <div className="w-full max-w-lg">
           <EventPicker state={events} eventId={selected} onSelect={(id) => {
-            setNotice('');
             setExportError('');
             setParams(id ? { event: id } : {}, { replace: true });
           }} />
@@ -159,7 +159,6 @@ export function AttendeesPage() {
           </button>
         )}
       </div>
-      {notice && <p className="status status-success mt-5" role="status">{notice}</p>}
       {exportError && <ErrorNotice>{exportError}</ErrorNotice>}
       {attendees.loading && <LoadingNotice>Loading attendees…</LoadingNotice>}
       {attendees.error && <ErrorNotice retry={attendees.retry}>{attendees.error.message}</ErrorNotice>}
