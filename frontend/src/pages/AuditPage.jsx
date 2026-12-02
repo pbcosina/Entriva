@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pagination } from '../components/Pagination.jsx';
+import { EventCombobox, optionEntries, SelectControl } from '../components/Pickers.jsx';
 import { EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
 import { formatCompactDate, formatTime } from '../services/dates.js';
 import { useStaffSession } from '../services/staffSession.jsx';
@@ -94,17 +95,13 @@ export function AuditPage() {
       <p className="page-intro">Review staff and registration activity. Times are shown in Cebu time.</p>
       <div className="mt-5 grid max-w-2xl gap-3 sm:grid-cols-2">
         <Field id="audit-action" label="Action">
-          {(control) => <select {...control} value={action} onChange={(event) => { setAction(event.target.value); setPage(1); }}>
-            <option value="">All actions</option>
-            {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>}
+          {(control) => <SelectControl control={control} options={optionEntries({ all: 'All actions', ...labels })}
+            value={action || 'all'} onChange={(value) => { setAction(value === 'all' ? '' : value); setPage(1); }} />}
         </Field>
         <Field id="audit-event" label="Event">
-          {(control) => <select {...control} value={eventId} onChange={(event) => { setEventId(event.target.value); setPage(1); }}
-            disabled={events.loading || Boolean(events.error)}>
-            <option value="">All events</option>
-            {Array.from(titles, ([id, title]) => <option key={id} value={id}>{title}</option>)}
-          </select>}
+          {(control) => <EventCombobox control={control} events={events.data?.events || []} value={eventId}
+            onChange={(value) => { setEventId(value); setPage(1); }} disabled={events.loading || Boolean(events.error)}
+            placeholder="All events · search by name or date" />}
         </Field>
       </div>
       {events.error && <ErrorNotice retry={events.retry}>Event filter options could not be loaded.</ErrorNotice>}

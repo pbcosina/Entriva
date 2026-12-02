@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
+import { optionEntries, SelectControl } from '../components/Pickers.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
 import { request } from '../services/api.js';
@@ -10,6 +11,8 @@ import { useResource } from '../services/useResource.js';
 const endpoint = '/staff/manage/accounts';
 const roles = { organizer: 'Organizer', door_staff: 'Door staff' };
 const statuses = { active: 'Active', inactive: 'Inactive' };
+const roleOptions = optionEntries(roles);
+const statusOptions = optionEntries(statuses);
 
 function StaffForm({ user, onCreated }) {
   const [error, setError] = useState(null);
@@ -46,9 +49,7 @@ function StaffForm({ user, onCreated }) {
         </Field>
       ))}
       <Field id="create-staff-role" label="Role" error={error?.fields?.role}>
-        {(control) => <select {...control} name="role" defaultValue="door_staff" disabled={pending}>
-          {Object.entries(roles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>}
+        {(control) => <SelectControl control={control} name="role" options={roleOptions} defaultValue="door_staff" disabled={pending} />}
       </Field>
       {error && <ErrorNotice>{error.message}</ErrorNotice>}
       <button className="button self-start" disabled={pending}>{pending ? 'Creating…' : 'Create account'}</button>
@@ -67,14 +68,10 @@ function StaffAccount({ account, isSelf, onEdit }) {
         <p className="text-sm text-muted">{roles[account.role]} · {statuses[account.status]}</p>
       </div>
       <Field id={'role-' + account.uid} label="Role">
-        {(control) => <select {...control} value={role} onChange={(event) => setRole(event.target.value)}>
-          {Object.entries(roles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>}
+        {(control) => <SelectControl control={control} options={roleOptions} value={role} onChange={setRole} />}
       </Field>
       <Field id={'status-' + account.uid} label="Account status">
-        {(control) => <select {...control} value={status} onChange={(event) => setStatus(event.target.value)}>
-          {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>}
+        {(control) => <SelectControl control={control} options={statusOptions} value={status} onChange={setStatus} />}
       </Field>
       <button className="button button-secondary justify-self-start" type="button" disabled={role === account.role && status === account.status}
         onClick={() => onEdit({ account, role, status })}>Review changes</button>

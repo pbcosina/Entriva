@@ -1,5 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useState } from 'react';
+import { SelectControl } from './Pickers.jsx';
+
+const pageSizes = [10, 25, 50].map((size) => ({ id: String(size), label: String(size) }));
 
 export function usePagination(total, initialSize = 10) {
   const [requestedPage, setPage] = useState(1);
@@ -30,10 +33,8 @@ export function Pagination({ page, pageSize, total, setPage, changeSize, label, 
         {loading ? 'Loading results…' : 'Showing ' + ((page - 1) * pageSize + 1) + '–' + Math.min(page * pageSize, total) + ' of ' + total + ' results'}
       </p>
       {changeSize && <div className="pagination-size">
-        <label htmlFor={sizeId}>Rows per page</label>
-        <select id={sizeId} className="field-control" value={pageSize} onChange={(event) => changeSize(Number(event.target.value))}>
-          {[10, 25, 50].map((size) => <option key={size} value={size}>{size}</option>)}
-        </select>
+        <label id={sizeId + '-label'} htmlFor={sizeId}>Rows per page</label>
+        <SelectControl control={{ id: sizeId }} options={pageSizes} value={String(pageSize)} onChange={(value) => changeSize(Number(value))} />
       </div>}
       <div className="pagination-pages">
         <button type="button" className="button button-secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>

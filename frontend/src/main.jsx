@@ -4,6 +4,7 @@ import { BrowserRouter, Link, matchPath, Navigate, NavLink, Outlet, Route, Route
 import { ArrowUpRight, Ticket } from 'lucide-react';
 import { OrganizerOnly, StaffLayout } from './components/staff.jsx';
 import { ToastProvider } from './components/Toast.jsx';
+import { PageContent } from './components/ui.jsx';
 import { AttendeesPage } from './pages/AttendeesPage.jsx';
 import { AuditPage } from './pages/AuditPage.jsx';
 import { StaffAccountsPage } from './pages/StaffAccountsPage.jsx';
@@ -19,7 +20,7 @@ import { StaffSession } from './services/staffSession.jsx';
 import './styles.css';
 
 function PageMain({ children }) {
-  return <main id="main" tabIndex={-1}>{children ?? <Outlet />}</main>;
+  return <main id="main" tabIndex={-1}><PageContent>{children ?? <Outlet />}</PageContent></main>;
 }
 
 function App() {

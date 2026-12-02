@@ -13,11 +13,13 @@
     "preview": "vite preview --configLoader native"
   },
   "dependencies": {
+    "@internationalized/date": "^3.12.4",
     "firebase": "^12.6.0",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.554.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.0",
+    "react-aria-components": "^1.22.1",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.0"
   },

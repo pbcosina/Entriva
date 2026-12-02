@@ -30,7 +30,7 @@ The staff workspace shares the type, rules, and palette with the cover. Charcoal
 
 Bricolage Grotesque carries display typography. Geist handles body copy, forms, and data. Both are self-hosted with their SIL Open Font License notices in `frontend/public/fonts`. Georgia italic is used for the cover’s location. Semantic green, amber, and red distinguish operational states.
 
-Date, time, and select controls use platform-native interactions. Visible labels, focus styles, control sizing, and the Cebu time hint supply the interface around them. Tables retain header and row semantics at narrow widths. Existing dialog, toast, pagination, and status behavior is shared across the app.
+Date, time, select, and searchable event controls share React Aria semantics and Entriva styling. Event scheduling displays Cebu time and a 12-hour clock. Popovers use the same focus, hover, and selected-state colors as the surrounding fields. Tables retain header and row semantics at narrow widths. Existing dialog, toast, pagination, and status behavior is shared across the app.
 
 Against Porcelain, Black measures 20.08:1, Charcoal Blue 9.83:1, Wine Plum 10.40:1, and Burnt Rose 7.80:1. These measurements cover the core palette pairs. The browser review also covered focus, reduced motion, table semantics, and responsive reflow.
 

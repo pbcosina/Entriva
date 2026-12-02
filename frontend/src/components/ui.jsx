@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import { formatCountdown } from '../services/retryAfter.js';
 import { useCooldown } from '../services/useCooldown.js';
@@ -12,7 +12,9 @@ export function Field({ id, label, error, hint, children }) {
   };
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label id={id + '-label'} htmlFor={id} onClick={(event) => {
+        if (!event.currentTarget.control) document.getElementById(id)?.querySelector('[role="spinbutton"]')?.focus();
+      }}>{label}</label>
       {children(control)}
       {error && <p className="field-error" id={id + '-error'}>{error}</p>}
       {hint && !error && <p className="field-hint" id={id + '-hint'}>{hint}</p>}
@@ -37,6 +39,12 @@ export function LoadingNotice({ children }) {
       {children}
     </p>
   );
+}
+
+export function PageContent({ children }) {
+  return <Suspense fallback={<div className="container-shell"><LoadingNotice>Loading controls…</LoadingNotice></div>}>
+    {children}
+  </Suspense>;
 }
 
 export function EmptyNotice({ title, children }) {

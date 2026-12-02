@@ -97,17 +97,65 @@
   .field-control { @apply min-h-11 w-full min-w-0 rounded-md border border-control bg-surface px-3 py-2 text-base text-ink; }
   .field-control::placeholder { @apply text-muted; }
   .field-control:focus-visible { outline-offset: 2px; }
-  select.field-control {
-    @apply appearance-none pr-9;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='%23702632' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-position: right .6rem center;
-    background-repeat: no-repeat;
-    text-overflow: ellipsis;
-  }
-  .field-control:is([type="date"], [type="time"]) { @apply tabular-nums; color-scheme: light; }
-  .field-control::-webkit-calendar-picker-indicator { cursor: pointer; }
   .field-control[aria-invalid="true"] { @apply border-negative; }
   .field-control:disabled { @apply cursor-not-allowed bg-paper text-muted; }
+  .picker-root { @apply min-w-0; }
+  .picker-trigger, .picker-combo { @apply flex items-center justify-between gap-2 text-left; }
+  button.picker-trigger { @apply cursor-pointer; }
+  .picker-trigger > svg, .picker-combo > svg { @apply shrink-0 text-brand; }
+  .picker-trigger[data-hovered]:not(:disabled), .picker-combo:hover { @apply border-brand; }
+  .picker-trigger[data-pressed] { @apply border-brand bg-wash; }
+  .picker-value { @apply min-w-0 truncate; }
+  .picker-value[data-placeholder] { @apply text-muted; }
+  .picker-root[data-invalid] .field-control { @apply border-negative; }
+  .picker-root[data-disabled] .field-control { @apply cursor-not-allowed border-line bg-wash text-muted; }
+  .picker-combo, .picker-temporal { @apply py-0 pr-1; }
+  .picker-combo:focus-within, .picker-temporal:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .picker-search { @apply min-h-11 min-w-0 flex-1 bg-transparent; }
+  .picker-search::placeholder { @apply text-muted; }
+  .picker-search:focus { outline: none; }
+  .picker-icon-button { @apply grid size-10 shrink-0 cursor-pointer place-items-center rounded-sm text-brand; }
+  .picker-icon-button[data-hovered], .picker-icon-button[data-pressed] { @apply bg-wash; }
+  .picker-icon-button:disabled { @apply cursor-not-allowed text-muted; }
+  .picker-combo .picker-icon-button { @apply w-8; }
+  .picker-temporal { @apply gap-0; }
+  .picker-time { @apply pr-3; }
+  .picker-segments { @apply flex min-h-11 min-w-0 flex-1 items-center whitespace-nowrap tabular-nums; }
+  .picker-segment { @apply rounded-sm px-px; }
+  .picker-segment[data-placeholder] { @apply text-muted; }
+  .picker-segment[data-focused] { @apply bg-brand text-paper; outline: none; caret-color: var(--color-paper); }
+  .picker-segment::selection { background: var(--color-brand); color: var(--color-paper); }
+  .picker-popover {
+    @apply z-[60] overflow-auto rounded-panel bg-surface text-ink shadow-lg;
+    box-shadow: 0 4px 18px rgb(8 7 5 / .16), 0 0 0 1px var(--color-line);
+    overscroll-behavior: contain;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .picker-popover[data-entering] { animation: picker-show 120ms ease-out; }
+  }
+  .picker-options { width: var(--trigger-width); min-width: 5rem; max-width: calc(100vw - 1rem); }
+  .picker-list { @apply grid gap-0.5 p-1; outline: none; }
+  .picker-option { @apply flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm; outline: none; }
+  .picker-option-copy { @apply min-w-0 wrap-anywhere; }
+  .picker-option-copy small { @apply mt-0.5 block text-xs text-muted; }
+  .picker-option svg { @apply shrink-0 text-brand; }
+  .picker-option[data-selected] { @apply bg-wash font-semibold text-brand; }
+  .picker-option[data-hovered], .picker-option[data-focused] { @apply bg-negative-bg text-brand; }
+  .picker-option[data-focus-visible] { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  .picker-empty { @apply p-3 text-sm text-muted; }
+  .picker-calendar-popover { width: min(20rem, calc(100vw - 1rem)); }
+  .picker-calendar-dialog { @apply p-3; outline: none; }
+  .picker-calendar-header { @apply mb-1 flex items-center justify-between gap-1; }
+  .picker-calendar-title { @apply text-base font-semibold; }
+  .picker-calendar-grid { @apply w-full table-fixed border-collapse text-center text-sm tabular-nums; }
+  .picker-calendar-grid th { @apply pb-1 text-xs font-medium text-muted; }
+  .picker-day { @apply grid h-10 cursor-pointer place-items-center rounded-md text-center; outline: none; }
+  .picker-day[data-hovered], .picker-day[data-focused] { @apply bg-wash text-brand; }
+  .picker-day.picker-today { @apply font-semibold text-rose; box-shadow: inset 0 0 0 1px var(--color-rose); }
+  .picker-day[data-selected] { @apply bg-brand font-semibold text-paper; }
+  .picker-day[data-focus-visible] { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+  .picker-day[data-disabled] { @apply cursor-not-allowed opacity-55; }
+  .picker-day[data-outside-month] { @apply invisible; }
   .panel { @apply min-w-0 rounded-panel border border-line bg-surface p-4 sm:p-6; }
   .table-scroll { @apply overflow-x-auto rounded-panel border border-line; }
   .table-scroll:focus-visible { outline-offset: 2px; }
@@ -121,7 +169,7 @@
   .data-table tbody tr:last-child :is(td, th) { @apply border-b-0; }
   .pagination { @apply mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-line py-4; }
   .pagination-size { @apply flex items-center gap-2 text-sm font-medium text-muted; }
-  .pagination-size select { @apply w-auto; }
+  .pagination-size .picker-trigger { @apply w-auto; }
   .pagination-pages { @apply flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-start; }
   .pagination-numbers { @apply hidden flex-wrap items-center gap-1 text-muted sm:flex; }
   .pagination .button { @apply min-w-11 px-2.5; }
@@ -365,3 +413,5 @@
   .attendees-table td:nth-child(2), .attendees-table td:nth-child(4) { @apply wrap-anywhere; }
   .attendees-table td:last-child button { @apply min-h-11 text-left; }
 }
+
+@keyframes picker-show { from { opacity: .96; } to { opacity: 1; } }

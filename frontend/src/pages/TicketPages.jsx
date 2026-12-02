@@ -4,6 +4,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { EventFacts, RegistrationBadge } from '../components/events.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { optionEntries, SelectControl } from '../components/Pickers.jsx';
 import { ConfirmDialog, CooldownNotice, ErrorNotice, Field } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { copyTicketCode, downloadTicket, ticketHasQr } from '../services/ticketExport.js';
@@ -150,9 +151,8 @@ export function TicketPage() {
         <aside className="panel ticket-tools">
           <h2 className="text-xl">Save a copy</h2>
           <Field id="ticket-format" label="File format">
-            {(control) => <select {...control} value={format} disabled={downloading} onChange={(event) => setFormat(event.target.value)}>
-              <option value="png">PNG image</option><option value="pdf">PDF document</option>
-            </select>}
+              {(control) => <SelectControl control={control} options={optionEntries({ png: 'PNG image', pdf: 'PDF document' })}
+                value={format} disabled={downloading} onChange={setFormat} />}
           </Field>
           <button type="button" className="button" disabled={downloading} onClick={download}>
             <Download size={17} aria-hidden="true" /> {downloading ? 'Preparing ticket…' : 'Download ticket'}

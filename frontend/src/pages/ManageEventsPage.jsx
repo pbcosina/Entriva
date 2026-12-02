@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Pencil, Plus } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
+import { DateControl, optionEntries, SelectControl, TimeControl } from '../components/Pickers.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice, RecordCell } from '../components/ui.jsx';
 import { request } from '../services/api.js';
@@ -207,6 +208,10 @@ function EventForm({ event }) {
     return <Field key={id} id={id} label={label} error={fields[id]}
       hint={id === 'capacity' && event ? event.registeredCount + ' active registrations.' : undefined}>
       {(control) => {
+        if (props.type === 'date' || props.type === 'time') {
+          const ScheduleControl = props.type === 'date' ? DateControl : TimeControl;
+          return <ScheduleControl control={control} name={id} defaultValue={initial[id]} disabled={pending} />;
+        }
         const config = { ...control, ...props, name: id, defaultValue: initial[id], required: true, readOnly: pending };
         if (id === 'description') return <textarea {...config} rows={5} />;
         return <input {...config} />;
@@ -233,7 +238,10 @@ function EventForm({ event }) {
       const firstInvalid = Object.keys(validation)[0];
       if (firstInvalid) {
         setError(failure.message);
-        requestAnimationFrame(() => document.getElementById(firstInvalid)?.focus());
+        requestAnimationFrame(() => {
+          const field = document.getElementById(firstInvalid);
+          (field?.querySelector('[role="spinbutton"]') ?? field)?.focus();
+        });
       } else notify('error', failure.message);
     } finally {
       setPending(false);
@@ -266,9 +274,8 @@ function EventForm({ event }) {
               <h2 id="event-registration-heading" className="text-xl">Registration</h2>
               {renderField(inputs[6])}
               <Field id="status" label="Status" error={fields.status}>
-                {(control) => <select {...control} name="status" defaultValue={event?.status || 'draft'} disabled={pending}>
-                  {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>}
+                {(control) => <SelectControl control={control} name="status" options={optionEntries(labels)}
+                  defaultValue={event?.status || 'draft'} disabled={pending} />}
               </Field>
             </section>
           </div>

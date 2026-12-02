@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, CalendarDays, ChevronDown, LayoutDashboard, LogOut, ScanLine, UserRound, UserRoundCog, Users } from 'lucide-react';
 import { Link, matchPath, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { formatCompactDate } from '../services/dates.js';
 import { logout, useStaffSession } from '../services/staffSession.jsx';
-import { EmptyNotice, ErrorNotice, Field, LoadingNotice } from './ui.jsx';
+import { EventCombobox } from './Pickers.jsx';
+import { EmptyNotice, ErrorNotice, Field, LoadingNotice, PageContent } from './ui.jsx';
 
 export function SignOutButton() {
   const [pending, setPending] = useState(false);
@@ -105,7 +105,7 @@ export function StaffLayout() {
           </div>
         </div>
       </aside>
-      <main id="main" tabIndex={-1} className="workspace-content"><Outlet /></main>
+      <main id="main" tabIndex={-1} className="workspace-content"><PageContent><Outlet /></PageContent></main>
     </div>
   );
 }
@@ -130,14 +130,7 @@ export function EventPicker({ state, eventId, onSelect, disabled = false }) {
 
   return (
     <Field id="staff-event" label="Event">
-      {(control) => (
-        <select {...control} value={eventId} onChange={(event) => onSelect(event.target.value)} disabled={disabled}>
-          <option value="">Choose an event</option>
-          {state.data.events.map((event) => (
-            <option key={event.id} value={event.id}>{formatCompactDate(event.startsAt)} · {event.title}</option>
-          ))}
-        </select>
-      )}
+      {(control) => <EventCombobox control={control} events={state.data.events} value={eventId} onChange={onSelect} disabled={disabled} />}
     </Field>
   );
 }
