@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, matchPath, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { ArrowUpRight, Ticket } from 'lucide-react';
 import { OrganizerOnly, StaffLayout } from './components/staff.jsx';
 import { ToastProvider } from './components/Toast.jsx';
@@ -18,20 +18,25 @@ import { TicketLookupPage, TicketPage } from './pages/TicketPages.jsx';
 import { StaffSession } from './services/staffSession.jsx';
 import './styles.css';
 
+function PageMain({ children }) {
+  return <main id="main" tabIndex={-1}>{children ?? <Outlet />}</main>;
+}
+
 function App() {
   const { pathname } = useLocation();
-  const inWorkspace = pathname === '/staff' || (pathname.startsWith('/staff/') && pathname !== '/staff/sign-in');
+  const inWorkspace = matchPath({ path: '/staff', end: false }, pathname) && !matchPath('/staff/sign-in', pathname);
   const previousPath = useRef(pathname);
-  const main = useRef(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previousPath.current === pathname) return;
     previousPath.current = pathname;
-    main.current?.focus({ preventScroll: true });
+    const main = document.getElementById('main');
+    if (main) main.scrollTop = 0;
     window.scrollTo(0, 0);
+    main?.focus({ preventScroll: true });
   }, [pathname]);
 
   return (
-    <>
+    <div className={inWorkspace ? 'app-shell app-shell-workspace' : 'app-shell'}>
       <a className="skip-link" href="#main">Skip to content</a>
       <header className={'site-header' + (inWorkspace ? ' workspace-header' : '')}>
         <div className="container-shell header-inner">
@@ -47,17 +52,19 @@ function App() {
           </nav>}
         </div>
       </header>
-      <main id="main" tabIndex={-1} ref={main}>
+      <div className="app-route">
         <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/events" element={<EventsPage />} />
-          <Route path="/events/:eventId" element={<EventPage />} />
-          <Route path="/events/:eventId/register" element={<RegistrationPage />} />
-          <Route path="/events/:eventId/waitlist" element={<RegistrationPage waiting />} />
-          <Route path="/find-ticket" element={<TicketLookupPage />} />
-          <Route path="/ticket" element={<TicketPage />} />
+          <Route element={<PageMain />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/events" element={<EventsPage />} />
+            <Route path="/events/:eventId" element={<EventPage />} />
+            <Route path="/events/:eventId/register" element={<RegistrationPage />} />
+            <Route path="/events/:eventId/waitlist" element={<RegistrationPage waiting />} />
+            <Route path="/find-ticket" element={<TicketLookupPage />} />
+            <Route path="/ticket" element={<TicketPage />} />
+          </Route>
           <Route path="/staff" element={<StaffSession />}>
-            <Route path="sign-in" element={<StaffSignInPage />} />
+            <Route path="sign-in" element={<PageMain><StaffSignInPage /></PageMain>} />
             <Route element={<StaffLayout />}>
               <Route index element={<Navigate to="check-in" replace />} />
               <Route path="check-in" element={<CheckInPage />} />
@@ -70,15 +77,15 @@ function App() {
               <Route path="events/:eventId/edit" element={<OrganizerOnly><EventEditorPage /></OrganizerOnly>} />
             </Route>
           </Route>
-          <Route path="*" element={
+          <Route path="*" element={<PageMain>
             <section className="container-shell page-section">
               <h1>Page not found</h1>
               <p className="mt-3 text-muted">Check the address or return to the home page.</p>
               <Link className="button mt-6" to="/">Back to Entriva</Link>
             </section>
-          } />
+          </PageMain>} />
         </Routes>
-      </main>
+      </div>
       {!inWorkspace && <footer className="site-footer">
         <div className="container-shell footer-inner">
           <Link to="/" className="footer-wordmark">Entriva</Link>
@@ -86,7 +93,7 @@ function App() {
           <Link className="editorial-link" to="/events">Browse events <ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
       </footer>}
-    </>
+    </div>
   );
 }
 

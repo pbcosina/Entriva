@@ -47,11 +47,13 @@
   :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
   ::selection { background: #ead1d7; color: var(--color-ink); }
   #root { @apply flex min-h-dvh flex-col; }
-  #main { @apply flex-1; min-width: 0; }
+  #main { min-width: 0; }
 }
 
 @layer components {
   .container-shell { @apply mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12; }
+  .app-shell { @apply flex min-w-0 flex-1 flex-col; }
+  .app-route { @apply min-w-0 flex-1; }
   .site-header { @apply border-b border-line bg-paper; }
   .brand { @apply inline-flex min-h-11 items-center gap-2.5 font-display text-2xl font-bold tracking-tight; }
   .brand-mark { @apply grid size-8 place-items-center rounded-full bg-brand text-paper; }
@@ -195,7 +197,7 @@
   .dialog::backdrop { @apply bg-ink/50; }
 
   .header-inner { @apply flex min-h-[4.5rem] flex-wrap items-center justify-between gap-x-4 gap-y-0 max-sm:py-2; }
-  .main-nav { @apply flex flex-wrap items-center gap-x-2 sm:gap-x-5; }
+  .main-nav { @apply flex flex-wrap items-center gap-x-2 max-[359px]:w-full max-[359px]:gap-x-1 sm:gap-x-5; }
   .nav-item {
     @apply inline-flex min-h-11 items-center gap-1 border-b-2 border-transparent px-1 text-sm font-medium text-muted;
   }
@@ -203,6 +205,7 @@
   .nav-item[aria-current="page"] { @apply border-brand text-brand; }
   .nav-item[aria-current="page"] { @apply font-semibold; }
   .staff-entry { @apply ml-1 sm:ml-3; }
+  .staff-entry svg { @apply max-[359px]:hidden; }
   .editorial-link { @apply inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand underline-offset-4 hover:underline; }
   .editorial-link svg { @apply shrink-0; }
   .site-footer { @apply border-t border-line bg-paper; }
@@ -278,29 +281,63 @@
   .ticket-holder dt { @apply font-semibold text-muted; }
   .ticket-holder dd { @apply mt-1 font-semibold wrap-anywhere; }
   .ticket-holder dd + dt { @apply mt-3; }
-  .workspace { @apply mx-auto grid min-h-[calc(100dvh-4.5rem)] max-w-[105rem] items-start lg:grid-cols-[13.75rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]; }
-  .workspace-header .container-shell { @apply max-w-[105rem]; }
-  .workspace-header .header-inner { @apply min-h-16; }
+  .workspace { @apply grid min-w-0; }
+  .workspace-header .header-inner { @apply min-h-16 max-w-none px-5 py-0 lg:pr-8 xl:pr-11; }
   .workspace-header .editorial-link { @apply text-sm; }
   .workspace-content { @apply w-full min-w-0; }
   .workspace-content > .container-shell { @apply max-w-none px-5 py-8 sm:px-8 lg:px-8 xl:px-11; }
   .workspace-content h1 { font-size: clamp(2.2rem, 4.1vw, 3.45rem); letter-spacing: -.04em; }
-  .staff-rail { @apply min-w-0 bg-muted text-paper lg:sticky lg:top-0 lg:min-h-[calc(100dvh-4rem)] lg:self-start; }
+  .staff-rail { @apply sticky top-0 z-20 min-w-0 bg-muted text-paper; }
   .rail-heading { @apply hidden border-b border-paper/20 px-5 py-4 font-display text-lg font-semibold lg:block; }
   .rail-toggle { @apply flex min-h-12 w-full items-center justify-between gap-3 px-5 text-left text-sm font-semibold lg:hidden; }
   .rail-toggle[aria-expanded="true"] svg { @apply rotate-180; }
-  .rail-body { @apply hidden px-3 pb-3 lg:block lg:py-4; }
-  .rail-body[data-expanded="true"] { @apply block; }
-  .rail-nav { @apply grid gap-0.5; }
+  .rail-body { @apply hidden min-h-0 flex-1 flex-col gap-3 px-3 py-3; }
+  .rail-nav { @apply grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto p-0.5; overscroll-behavior-y: contain; }
   .rail-link { @apply flex min-h-11 items-center gap-3 rounded-sm border border-transparent px-2.5 py-2 text-sm font-medium text-paper; }
   .rail-link:hover { @apply bg-paper/10; }
   .rail-link[aria-current="page"] { @apply border-paper/50 bg-paper text-ink; }
   .rail-link svg { @apply shrink-0; }
   .staff-rail :focus-visible { outline-color: var(--color-paper); outline-offset: 2px; }
-  .rail-profile { @apply mt-4 grid gap-2 border-t border-paper/25 px-2.5 pt-4 text-sm; }
-  .rail-profile span { @apply block font-semibold wrap-anywhere; }
-  .rail-profile small { @apply block text-xs text-paper/80; }
-  .rail-profile .button { @apply border-paper/45 bg-transparent px-2.5 text-paper hover:bg-paper/10; }
+  .rail-toggle:focus-visible, .rail-link:focus-visible { outline-offset: -3px; }
+  .rail-link[aria-current="page"]:focus-visible { outline-color: var(--color-focus); }
+  .rail-profile { @apply grid shrink-0 gap-3 border-t border-paper/25 px-2 pt-3 text-sm; }
+  .rail-identity { @apply grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5; }
+  .rail-avatar { @apply grid size-9 place-items-center rounded-full bg-paper/10 text-paper; }
+  .rail-name { @apply block font-semibold wrap-anywhere; }
+  .rail-profile small { @apply mt-0.5 block text-xs text-paper/85; }
+  .rail-profile .button { @apply w-full justify-start border-paper/45 bg-transparent px-2.5 text-paper hover:bg-paper/10; }
+  .rail-profile .button:disabled { @apply border-paper/30 bg-paper/10 text-paper; }
+
+  @media (width < 64rem) {
+    .rail-body[data-expanded="true"] {
+      @apply absolute inset-x-0 top-full flex bg-muted shadow-md;
+      height: min(30rem, calc(100dvh - 7.125rem));
+    }
+  }
+
+  @media (width >= 64rem) {
+    .app-shell-workspace {
+      @apply grid flex-none grid-rows-[auto_minmax(0,1fr)] overflow-hidden;
+      height: 100dvh;
+    }
+    .app-shell-workspace .app-route { @apply min-h-0 overflow-hidden; }
+    .app-shell-workspace .app-route > main { @apply max-h-full overflow-auto; }
+    .workspace { @apply h-full grid-cols-[13.75rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]; }
+    .staff-rail { @apply static z-auto flex min-h-0 flex-col; }
+    .rail-body { @apply flex; }
+    .workspace-content {
+      @apply min-h-0 overflow-y-auto;
+      overscroll-behavior-y: contain;
+      scrollbar-gutter: stable;
+    }
+    .workspace-content:has(.editor-actions) { scroll-padding-block-end: 4.5rem; }
+  }
+
+  @media (height < 29rem) and (width >= 64rem) {
+    .rail-heading { @apply py-2.5; }
+    .rail-body { @apply gap-2 py-2; }
+    .rail-profile { @apply gap-2 pt-2; }
+  }
   .staff-disclosure { @apply rounded-panel border border-line bg-surface; }
   .staff-disclosure summary { @apply flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-brand; }
   .staff-disclosure summary::-webkit-details-marker { display: none; }
