@@ -3,7 +3,7 @@ import { ArrowLeft, Pencil, Plus } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
+import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice, RecordCell } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { eventInputTimes, eventTime, formatCompactDate } from '../services/dates.js';
 import { useStaffSession } from '../services/staffSession.jsx';
@@ -39,6 +39,12 @@ export function ManageEventsPage() {
   const drafts = selected.filter((event) => event.status === 'draft');
   const published = selected.filter((event) => event.status === 'published');
   const allSelected = rows.length > 0 && selected.length === rows.length;
+  const pageSelection = {
+    'aria-label': 'Select all events on this page',
+    checked: allSelected,
+    mixed: selected.length > 0 && !allSelected,
+    onChange: (event) => setSelection(event.target.checked ? rows.map(({ id }) => id) : []),
+  };
 
   function resetPage() {
     setSelection([]);
@@ -124,31 +130,30 @@ export function ManageEventsPage() {
             <button className="button button-secondary" type="button" onClick={() => setSelection([])}>Clear selection</button>
           </div>}
           {rows.length ? <>
-            <p className="mt-4 text-sm text-muted md:hidden" id="manage-events-scroll">Scroll the table to see more columns.</p>
-            <div className="table-scroll mt-2 md:mt-4" tabIndex={0} role="region" aria-label="Manage events table" aria-describedby="manage-events-scroll">
-              <table className="data-table manage-events-table">
+            <div className="table-scroll record-frame mt-4" role="region" aria-label="Manage events table">
+              <div className="manage-page-select"><SelectionCheckbox {...pageSelection} /> <span aria-hidden="true">Select page</span></div>
+              <table className="data-table manage-events-table responsive-data" role="table">
                 <caption className="sr-only">Manage events. Times are shown in Cebu time.</caption>
-                <thead><tr>
-                  <th scope="col"><SelectionCheckbox aria-label="Select all events on this page" checked={allSelected}
-                    mixed={selected.length > 0 && !allSelected} onChange={(event) => setSelection(event.target.checked ? rows.map(({ id }) => id) : [])} /></th>
-                  {['Event name', 'Date and time', 'Venue', 'Registered / capacity', 'Status', 'Actions'].map((label) => <th key={label} scope="col">{label}</th>)}
+                <thead role="rowgroup"><tr role="row">
+                  <th scope="col" role="columnheader"><span className="sr-only">Selection</span><SelectionCheckbox {...pageSelection} /></th>
+                  {['Event name', 'Date and time', 'Venue', 'Registered / capacity', 'Status', 'Actions'].map((label) => <th key={label} scope="col" role="columnheader">{label}</th>)}
                 </tr></thead>
-                <tbody>{rows.map((event) => (
-                  <tr key={event.id} data-selected={selection.includes(event.id)}>
-                    <td><SelectionCheckbox aria-label={'Select ' + event.title} checked={selection.includes(event.id)}
+                <tbody role="rowgroup">{rows.map((event) => (
+                  <tr key={event.id} role="row" data-selected={selection.includes(event.id)}>
+                    <td className="record-select" role="cell"><SelectionCheckbox aria-label={'Select ' + event.title} checked={selection.includes(event.id)}
                       onChange={({ target }) => setSelection((ids) => target.checked ? [...ids, event.id] : ids.filter((id) => id !== event.id))} /></td>
-                    <th scope="row" className="font-semibold wrap-anywhere">{event.title}</th>
-                    <td><time dateTime={event.startsAt} className="block font-medium">{formatCompactDate(event.startsAt)}</time><span className="text-muted">{eventTime(event)}</span></td>
-                    <td className="wrap-anywhere">{event.venue}</td>
-                    <td>{event.registeredCount} / {event.capacity}</td>
-                    <td><span className={'badge ' + (event.status === 'published' ? 'badge-open' : 'badge-closed')}>{labels[event.status]}</span></td>
-                    <td><div className="event-row-actions">
+                    <RecordCell heading>{event.title}</RecordCell>
+                    <RecordCell label="Date and time"><time dateTime={event.startsAt} className="block font-medium">{formatCompactDate(event.startsAt)}</time><span className="text-muted">{eventTime(event)}</span></RecordCell>
+                    <RecordCell label="Venue">{event.venue}</RecordCell>
+                    <RecordCell label="Registered">{event.registeredCount} / {event.capacity}</RecordCell>
+                    <RecordCell label="Status"><span className={'badge ' + (event.status === 'published' ? 'badge-open' : 'badge-closed')}>{labels[event.status]}</span></RecordCell>
+                    <RecordCell label="Actions"><div className="event-row-actions">
                       {event.status === 'draft' && <button className="text-link" type="button" aria-label={'Publish ' + event.title}
                         onClick={() => setAction({ targets: [event], status: 'published' })}>Publish</button>}
                       {event.status === 'published' && <button className="text-link" type="button" aria-label={'Close registration for ' + event.title}
                         onClick={() => setAction({ targets: [event], status: 'closed' })}>Close registration</button>}
                       {event.status === 'closed' && <span className="text-muted">—</span>}
-                    </div></td>
+                    </div></RecordCell>
                   </tr>
                 ))}</tbody>
               </table>
@@ -198,6 +203,17 @@ function EventForm({ event }) {
   const end = event && eventInputTimes(event.endsAt);
   const initial = { ...event, date: start?.date, startTime: start?.time, endTime: end?.time };
 
+  function renderField({ id, label, ...props }) {
+    return <Field key={id} id={id} label={label} error={fields[id]}
+      hint={id === 'capacity' && event ? event.registeredCount + ' active registrations.' : undefined}>
+      {(control) => {
+        const config = { ...control, ...props, name: id, defaultValue: initial[id], required: true, readOnly: pending };
+        if (id === 'description') return <textarea {...config} rows={5} />;
+        return <input {...config} />;
+      }}
+    </Field>;
+  }
+
   async function save(data) {
     setFields({});
     setError('');
@@ -214,8 +230,11 @@ function EventForm({ event }) {
     } catch (failure) {
       const validation = failure.fields || {};
       setFields(validation);
-      if (Object.keys(validation).length) setError(failure.message);
-      else notify('error', failure.message);
+      const firstInvalid = Object.keys(validation)[0];
+      if (firstInvalid) {
+        setError(failure.message);
+        requestAnimationFrame(() => document.getElementById(firstInvalid)?.focus());
+      } else notify('error', failure.message);
     } finally {
       setPending(false);
     }
@@ -231,27 +250,33 @@ function EventForm({ event }) {
 
   return (
     <>
-      <form className="panel form-stack mt-6" onSubmit={submit} noValidate aria-busy={pending}>
-        <div className="event-form-grid">
-          {inputs.map(({ id, label, ...props }) => (
-            <div key={id} className={['title', 'venue', 'description'].includes(id) ? 'sm:col-span-2' : ''}>
-              <Field id={id} label={label} error={fields[id]} hint={id === 'capacity' && event ? event.registeredCount + ' active registrations.' : undefined}>
-                {(control) => id === 'description'
-                  ? <textarea {...control} {...props} name={id} rows={4} defaultValue={initial[id]} required readOnly={pending} />
-                  : <input {...control} {...props} name={id} defaultValue={initial[id]} required readOnly={pending} />}
+      <form className="form-stack mt-7" onSubmit={submit} noValidate aria-busy={pending}>
+        <div className="editor-grid">
+          <section className="panel form-stack" aria-labelledby="event-content-heading">
+            <h2 id="event-content-heading" className="text-xl">Event details</h2>
+            {inputs.slice(0, 3).map(renderField)}
+          </section>
+          <div className="form-stack">
+            <section className="panel form-stack" aria-labelledby="event-schedule-heading" aria-describedby="event-timezone">
+              <div><h2 id="event-schedule-heading" className="text-xl">Schedule</h2><p id="event-timezone" className="field-hint mt-1">Cebu time (UTC+08:00)</p></div>
+              {renderField(inputs[3])}
+              <div className="event-form-grid">{inputs.slice(4, 6).map(renderField)}</div>
+            </section>
+            <section className="panel form-stack" aria-labelledby="event-registration-heading">
+              <h2 id="event-registration-heading" className="text-xl">Registration</h2>
+              {renderField(inputs[6])}
+              <Field id="status" label="Status" error={fields.status}>
+                {(control) => <select {...control} name="status" defaultValue={event?.status || 'draft'} disabled={pending}>
+                  {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>}
               </Field>
-            </div>
-          ))}
-          <Field id="status" label="Status" error={fields.status}>
-            {(control) => (
-              <select {...control} name="status" defaultValue={event?.status || 'draft'} disabled={pending}>
-                {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            )}
-          </Field>
+            </section>
+          </div>
         </div>
         {error && <ErrorNotice>{error}</ErrorNotice>}
-        <button className="button self-start" disabled={pending}>{pending ? 'Saving…' : event ? 'Save changes' : 'Create event'}</button>
+        <div className="editor-actions">
+          <button className="button" disabled={pending}>{pending ? 'Saving…' : event ? 'Save changes' : 'Create event'}</button>
+        </div>
       </form>
       {closing && <ConfirmDialog title="Close registration?" description="New registrations and waitlist promotions will stop for this event." label="Save and close" danger
         onClose={() => setClosing(null)} onConfirm={() => save(closing)} />}
@@ -266,9 +291,8 @@ export function EventEditorPage() {
   return (
     <section className="container-shell page-section">
       <Link className="back-link" to="/staff/events"><ArrowLeft size={17} aria-hidden="true" /> Manage events</Link>
-      <div className="max-w-2xl">
+      <div className="max-w-5xl">
         <h1>{eventId ? 'Edit event' : 'Create an event'}</h1>
-        <p className="page-intro">Enter the event date and times in Cebu time.</p>
         {loading && <LoadingNotice>Loading event…</LoadingNotice>}
         {error && <ErrorNotice retry={error.status === 404 ? undefined : retry}>{error.message}</ErrorNotice>}
         {(!eventId || data) && <EventForm key={eventId || 'new'} event={data} />}

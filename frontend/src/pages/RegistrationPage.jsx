@@ -92,7 +92,7 @@ export function RegistrationPage({ waiting = false }) {
       {error && <ErrorNotice retry={error.status === 404 ? undefined : retry}>{error.message}</ErrorNotice>}
       {event && (
         <>
-          <p className="page-intro">{event.title}</p>
+          <p className="page-intro registration-title">{event.title}</p>
           <div className="event-detail registration-detail">
             {canSubmit ? <RegistrationForm key={eventId + String(waiting)} path={path} waiting={waiting} /> : (
               <div>
@@ -101,7 +101,7 @@ export function RegistrationPage({ waiting = false }) {
                 {event.availability === 'open' && <Link className="button" to={path + '/register'}>Register</Link>}
               </div>
             )}
-            <aside className="panel">
+            <aside className="panel fact-panel registration-summary">
               <h2 className="text-xl">Your event</h2>
               <EventFacts event={event} showSpots />
             </aside>

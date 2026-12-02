@@ -103,32 +103,37 @@ export function CheckInPage() {
 
   return (
     <section className="container-shell page-section">
-      <div className="narrow-content">
+      <div className="max-w-4xl">
         <h1>Check in attendees</h1>
         <p className="page-intro">Choose the event, then scan the QR or enter the code from the attendee’s ticket.</p>
         <form className="panel form-stack mt-6" onSubmit={submit} aria-busy={pending}>
-          <EventPicker state={events} eventId={selected} onSelect={select} disabled={pending} />
-          {counts.data && <p className="check-in-count" role="status">
-            {counts.data.checkedIn} / {counts.data.registered} checked in
-          </p>}
+          <div className="check-in-context">
+            <EventPicker state={events} eventId={selected} onSelect={select} disabled={pending} />
+            {counts.data && <p className="check-in-count" role="status">
+              {counts.data.checkedIn} / {counts.data.registered} checked in
+            </p>}
+          </div>
           {counts.loading && <p className="field-hint" role="status">Loading check-in count…</p>}
           {counts.error && <ErrorNotice retry={counts.retry}>{counts.error.message}</ErrorNotice>}
-          {selected && <CameraScanner key={selected} disabled={pending || Boolean(cooldown.seconds)} onScan={(value) => checkTicket(value, true)} />}
+          {selected && <section className="scan-station" aria-labelledby="scan-station-heading">
+            <h2 className="text-xl" id="scan-station-heading">Scan a QR ticket</h2>
+            <CameraScanner key={selected} disabled={pending || Boolean(cooldown.seconds)} onScan={(value) => checkTicket(value, true)} />
+          </section>}
           {error && <ErrorNotice>{error}</ErrorNotice>}
           <CooldownNotice seconds={cooldown.seconds} message="Too many check-in requests." />
           {result && <CheckInResult value={result} />}
           {events.data?.events.length > 0 && (
-            <>
+            <div className="check-in-manual">
               <Field id="check-in-code" label="Ticket code">
                 {(control) => (
                   <input {...control} ref={codeInput} value={code} onChange={(event) => setCode(event.target.value)}
                     autoCapitalize="characters" spellCheck={false} autoComplete="off" required disabled={!selected} readOnly={pending} />
                 )}
               </Field>
-              <button className="button self-start" disabled={pending || Boolean(cooldown.seconds) || !selected || !code.trim()}>
+              <button className="button" disabled={pending || Boolean(cooldown.seconds) || !selected || !code.trim()}>
                 <ScanLine size={17} aria-hidden="true" /> {pending ? 'Checking ticket…' : 'Check in'}
               </button>
-            </>
+            </div>
           )}
           {undoTicket && (
             <button type="button" className="button button-secondary self-start" onClick={() => setUndoing(true)}>Undo check-in</button>

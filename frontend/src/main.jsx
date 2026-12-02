@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { Ticket } from 'lucide-react';
+import { ArrowUpRight, Ticket } from 'lucide-react';
 import { OrganizerOnly, StaffLayout } from './components/staff.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import { AttendeesPage } from './pages/AttendeesPage.jsx';
@@ -20,6 +20,7 @@ import './styles.css';
 
 function App() {
   const { pathname } = useLocation();
+  const inWorkspace = pathname === '/staff' || (pathname.startsWith('/staff/') && pathname !== '/staff/sign-in');
   const previousPath = useRef(pathname);
   const main = useRef(null);
   useEffect(() => {
@@ -32,17 +33,18 @@ function App() {
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
-      <header className="site-header">
+      <header className={'site-header' + (inWorkspace ? ' workspace-header' : '')}>
         <div className="container-shell header-inner">
           <Link className="brand" to="/" aria-label="Entriva home">
             <span className="brand-mark"><Ticket size={20} aria-hidden="true" /></span>
             Entriva
           </Link>
+          {inWorkspace ? <Link className="editorial-link" to="/events">Public events <ArrowUpRight size={16} aria-hidden="true" /></Link> :
           <nav aria-label="Main navigation" className="main-nav">
             <NavLink className="nav-item" to="/events">Events</NavLink>
             <NavLink className="nav-item" to="/find-ticket">Find my ticket</NavLink>
-            <NavLink className="nav-item" to="/staff/sign-in">Staff sign-in</NavLink>
-          </nav>
+            <NavLink className="nav-item staff-entry" to="/staff/sign-in">Staff sign-in <ArrowUpRight size={15} aria-hidden="true" /></NavLink>
+          </nav>}
         </div>
       </header>
       <main id="main" tabIndex={-1} ref={main}>
@@ -77,6 +79,13 @@ function App() {
           } />
         </Routes>
       </main>
+      {!inWorkspace && <footer className="site-footer">
+        <div className="container-shell footer-inner">
+          <Link to="/" className="footer-wordmark">Entriva</Link>
+          <p>Free events and tickets in Cebu.</p>
+          <Link className="editorial-link" to="/events">Browse events <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        </div>
+      </footer>}
     </>
   );
 }

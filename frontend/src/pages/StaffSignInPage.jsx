@@ -44,34 +44,38 @@ export function StaffSignInPage() {
   if (staff) return <Navigate to={state?.from?.startsWith('/staff/') ? state.from : '/staff/check-in'} replace />;
   return (
     <section className="container-shell page-section">
-      <div className="narrow-content">
-        <h1>Staff sign-in</h1>
-        <p className="page-intro">Sign in to check in attendees and access your staff tools.</p>
-        {loading ? <LoadingNotice>Checking your session…</LoadingNotice> : (
-          <>
-            {sessionError && <ErrorNotice>{sessionError.message}</ErrorNotice>}
-            {user ? <SignOutButton /> : (
-              <form className="panel form-stack mt-6" onSubmit={submit} aria-busy={pending} noValidate>
-                <Field id="staff-username" label="Username" error={fields.username}>
-                  {(control) => <input {...control} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required readOnly={pending} />}
-                </Field>
-                <Field id="staff-password" label="Password" error={fields.password}>
-                  {(control) => (
-                    <div className="relative">
-                      <input {...control} className={control.className + ' pr-12'} type={visible ? 'text' : 'password'} name="password" autoComplete="current-password" required readOnly={pending} />
-                      <button className="password-toggle" type="button" aria-label={visible ? 'Hide password' : 'Show password'} aria-controls={control.id} onClick={() => setVisible(!visible)}>
-                        {visible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
-                      </button>
-                    </div>
-                  )}
-                </Field>
-                {error && <ErrorNotice>{error}</ErrorNotice>}
-                <button className="button self-start" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
-              </form>
-            )}
-          </>
-        )}
-        <Link className="text-link mt-5 inline-block" to="/events">Browse public events</Link>
+      <div className="workflow">
+        <div className="workflow-copy">
+          <h1>Staff sign-in</h1>
+          <p className="page-intro">Sign in to check in attendees and access your staff tools.</p>
+          <Link className="editorial-link mt-4" to="/events">Browse public events</Link>
+        </div>
+        <div>
+          {loading ? <LoadingNotice>Checking your session…</LoadingNotice> : (
+            <>
+              {sessionError && <ErrorNotice>{sessionError.message}</ErrorNotice>}
+              {user ? <SignOutButton /> : (
+                <form className="workflow-form" onSubmit={submit} aria-busy={pending} noValidate>
+                  <Field id="staff-username" label="Username" error={fields.username}>
+                    {(control) => <input {...control} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required readOnly={pending} />}
+                  </Field>
+                  <Field id="staff-password" label="Password" error={fields.password}>
+                    {(control) => (
+                      <div className="relative">
+                        <input {...control} className={control.className + ' pr-12'} type={visible ? 'text' : 'password'} name="password" autoComplete="current-password" required readOnly={pending} />
+                        <button className="password-toggle" type="button" aria-label={visible ? 'Hide password' : 'Show password'} aria-controls={control.id} onClick={() => setVisible(!visible)}>
+                          {visible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                        </button>
+                      </div>
+                    )}
+                  </Field>
+                  {error && <ErrorNotice>{error}</ErrorNotice>}
+                  <button className="button self-start" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
+                </form>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </section>
   );

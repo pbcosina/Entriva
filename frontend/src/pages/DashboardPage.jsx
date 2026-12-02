@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EventFacts } from '../components/events.jsx';
 import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
@@ -12,13 +13,15 @@ function EventSummary({ event }) {
   ];
   if (event.noShows !== null) metrics.push(['No-shows', event.noShows]);
   return (
-    <article className="panel">
-      <h2 className="text-xl wrap-anywhere">{event.title}</h2>
-      <EventFacts event={event} />
+    <article className="dashboard-event">
+      <div className="dashboard-event-name">
+        <h2 className="text-xl wrap-anywhere">{event.title}</h2>
+        <EventFacts event={event} />
+        <Link className="editorial-link mt-3" to={'/staff/attendees?event=' + event.id}>View attendees <ArrowUpRight size={15} aria-hidden="true" /></Link>
+      </div>
       <dl className="dashboard-metrics">
         {metrics.map(([metric, value]) => <div key={metric}><dt>{metric}</dt><dd>{value}</dd></div>)}
       </dl>
-      <Link className="text-link mt-4 inline-block text-brand" to={'/staff/attendees?event=' + event.id}>View attendees</Link>
     </article>
   );
 }
@@ -35,7 +38,7 @@ export function DashboardPage() {
       {error && <ErrorNotice retry={retry}>{error.message}</ErrorNotice>}
       {data && (data.events.length ? (
         <>
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <div className="dashboard-list">
             {pageRows(data.events, pagination).map((event) => <EventSummary key={event.id} event={event} />)}
           </div>
           <Pagination {...pagination} changeSize={undefined} label="Dashboard events" />

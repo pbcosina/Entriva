@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { ChevronDown, Download } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { RegistrationBadge } from '../components/events.jsx';
 import { EventPicker } from '../components/staff.jsx';
 import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
+import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice, RecordCell } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { formatDateTime } from '../services/dates.js';
 import { useStaffSession } from '../services/staffSession.jsx';
@@ -28,21 +28,21 @@ function AttendeeTable({ data, onAction }) {
         <div><dt>Checked in / Registered</dt><dd>{data.checkedIn} / {data.registered}</dd></div>
       </dl>
       {waiting.length > 0 && (
-        <section className="panel mt-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl">Waitlist</h2>
+        <details className="staff-disclosure mt-5">
+          <summary>Waitlist <span>{waiting.length}</span><ChevronDown size={18} aria-hidden="true" /></summary>
+          <div className="staff-disclosure-content">
             <button className="button" type="button" disabled={data.event.availability !== 'open'}
               onClick={() => onAction('promote', waiting[0])}>Promote next attendee</button>
+            <ol className="mt-3 divide-y divide-line">
+              {pageRows(waiting, waitlistPages).map((row) => <li key={row.ticketCode} className="flex items-baseline gap-3 py-2">
+                <span className="font-semibold tabular-nums text-brand">#{row.waitlistPosition}</span>
+                <span className="wrap-anywhere">{row.fullName}</span>
+              </li>)}
+            </ol>
+            <Pagination {...waitlistPages} label="Waitlist" />
+            {data.event.availability !== 'open' && <p className="field-hint">A spot must be available and registration must be open before a promotion.</p>}
           </div>
-          <ol className="mt-3 divide-y divide-line">
-            {pageRows(waiting, waitlistPages).map((row) => <li key={row.ticketCode} className="flex items-baseline gap-3 py-2">
-              <span className="font-semibold tabular-nums text-brand">#{row.waitlistPosition}</span>
-              <span className="wrap-anywhere">{row.fullName}</span>
-            </li>)}
-          </ol>
-          <Pagination {...waitlistPages} label="Waitlist" />
-          {data.event.availability !== 'open' && <p className="field-hint">A spot must be available and registration must be open before a promotion.</p>}
-        </section>
+        </details>
       )}
       {data.attendees.length > 0 && (
         <div className="mt-5 max-w-sm">
@@ -57,22 +57,23 @@ function AttendeeTable({ data, onAction }) {
         </EmptyNotice>
       ) : (
         <div>
-          <div className="table-scroll mt-5" tabIndex={0} role="region" aria-label="Event attendees">
-            <table className="data-table attendees-table">
+          <div className="table-scroll record-frame mt-5" role="region" aria-label="Event attendees">
+            <table className="data-table attendees-table responsive-data" role="table">
               <caption className="sr-only">Attendees for {data.event.title}. Times are in Cebu time.</caption>
-              <thead>
-                <tr>{['Full name', 'Email', 'Mobile number', 'Ticket code', 'Registered at', 'Registration status', 'Actions'].map((name) => (
-                  <th key={name} scope="col">{name}</th>
+              <thead role="rowgroup">
+                <tr role="row">{['Full name', 'Email', 'Mobile number', 'Ticket code', 'Registered at', 'Registration status', 'Actions'].map((name) => (
+                  <th key={name} scope="col" role="columnheader">{name}</th>
                 ))}</tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {pageRows(matches, pagination).map((row) => (
-                  <tr key={row.ticketCode}>
-                    <th scope="row" className="font-medium">{row.fullName}</th>
-                    <td>{row.email}</td><td>{row.mobile}</td><td><code>{row.ticketCode}</code></td>
-                    <td>{formatDateTime(row.registeredAt)}</td>
-                    <td><RegistrationBadge status={row.status} /></td>
-                    <td>
+                  <tr key={row.ticketCode} role="row">
+                    <RecordCell heading>{row.fullName}</RecordCell>
+                    <RecordCell label="Email">{row.email}</RecordCell><RecordCell label="Mobile number">{row.mobile}</RecordCell>
+                    <RecordCell label="Ticket code"><code>{row.ticketCode}</code></RecordCell>
+                    <RecordCell label="Registered at">{formatDateTime(row.registeredAt)}</RecordCell>
+                    <RecordCell label="Status"><RegistrationBadge status={row.status} /></RecordCell>
+                    <RecordCell label="Actions">
                       {['confirmed', 'waitlisted'].includes(row.status) && (
                         <button className="text-link whitespace-nowrap" type="button" aria-label={'Cancel registration for ' + row.fullName} onClick={() => onAction('cancel', row)}>Cancel</button>
                       )}
@@ -80,7 +81,7 @@ function AttendeeTable({ data, onAction }) {
                         <button className="text-link whitespace-nowrap" type="button" aria-label={'Undo check-in for ' + row.fullName} onClick={() => onAction('undo', row)}>Undo check-in</button>
                       )}
                       {row.status === 'cancelled' && <span className="text-muted">—</span>}
-                    </td>
+                    </RecordCell>
                   </tr>
                 ))}
               </tbody>

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Copy, Download } from 'lucide-react';
+import { Copy, Download, Ticket } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { EventFacts, RegistrationBadge } from '../components/events.jsx';
@@ -48,10 +48,12 @@ export function TicketLookupPage() {
 
   return (
     <section className="container-shell page-section">
-      <div className="narrow-content">
-        <h1>Find my ticket</h1>
-        <p className="page-intro">Enter the code on your ticket and the email address you registered with.</p>
-        <form className="panel form-stack mt-6" onSubmit={submit} noValidate aria-busy={pending}>
+      <div className="workflow">
+        <div className="workflow-copy">
+          <h1>Find my ticket</h1>
+          <p className="page-intro">Enter the code on your ticket and the email address you registered with.</p>
+        </div>
+        <form className="workflow-form" onSubmit={submit} noValidate aria-busy={pending}>
           <Field id="lookup-code" label="Ticket code" error={fields.ticketCode}>
             {(control) => <input {...control} name="ticketCode" autoCapitalize="characters" spellCheck={false} required readOnly={pending} />}
           </Field>
@@ -117,40 +119,49 @@ export function TicketPage() {
 
   return (
     <section className="container-shell page-section max-sm:py-7">
-      <h1>{hasQr ? 'Your ticket' : 'Your registration'}</h1>
-      <p className="page-intro">{description[ticket.status]}</p>
-      <article className={'panel mt-6 ' + (hasQr ? 'ticket-layout' : 'max-w-lg')}>
-        <div>
-          <RegistrationBadge status={ticket.status} />
-          <h2 className="mt-3 wrap-anywhere">{ticket.event.title}</h2>
-          <EventFacts event={ticket.event} />
-          <dl className="ticket-holder">
-            <dt>Attendee</dt><dd>{ticket.fullName}</dd>
-            <dt>Ticket code</dt><dd className="ticket-code">
-              <code ref={code}>{ticket.ticketCode}</code>
-              <button type="button" className="button button-secondary" aria-label="Copy ticket code" title="Copy ticket code" onClick={copy}>
-                <Copy size={17} aria-hidden="true" />
-              </button>
-            </dd>
-          </dl>
-        </div>
-        {hasQr && <div className="ticket-qr">
-          <QRCodeCanvas ref={qr} value={ticket.ticketCode} size={224} marginSize={4} level="M" role="img" aria-label="QR code for your ticket" />
-        </div>}
-      </article>
-      <div className="mt-5 flex flex-wrap items-center gap-2">
-        <label className="sr-only" htmlFor="ticket-format">Ticket file format</label>
-        <select id="ticket-format" className="field-control w-auto" value={format} disabled={downloading} onChange={(event) => setFormat(event.target.value)}>
-          <option value="png">PNG</option>
-          <option value="pdf">PDF</option>
-        </select>
-        <button type="button" className="button" disabled={downloading} onClick={download}>
-          <Download size={17} aria-hidden="true" /> {downloading ? 'Preparing ticket…' : 'Download ticket'}
-        </button>
-      </div>
-      <div className="mt-5 flex flex-wrap items-center gap-4">
-        <Link className="text-link" to="/find-ticket">{ticket.status === 'waitlisted' ? 'Check current status' : 'Find another ticket'}</Link>
-        {canCancel && <button type="button" className="button button-secondary" onClick={() => setConfirming(true)}>Cancel registration</button>}
+      <header className="public-heading">
+        <h1>{hasQr ? 'Your ticket' : 'Your registration'}</h1>
+        <p>{description[ticket.status]}</p>
+      </header>
+      <div className="ticket-desk">
+        <article className="ticket-pass">
+          <div className="ticket-topline">
+            <span><Ticket size={18} aria-hidden="true" /> Entriva</span><RegistrationBadge status={ticket.status} />
+          </div>
+          <div className={hasQr ? 'ticket-layout' : 'ticket-layout ticket-layout-no-qr'}>
+            <div className="min-w-0">
+              <h2 className="mt-3 wrap-anywhere">{ticket.event.title}</h2>
+              <EventFacts event={ticket.event} />
+              <dl className="ticket-holder">
+                <dt>Attendee</dt><dd>{ticket.fullName}</dd>
+                <dt>Ticket code</dt><dd className="ticket-code">
+                  <code ref={code}>{ticket.ticketCode}</code>
+                  <button type="button" className="button button-secondary" aria-label="Copy ticket code" title="Copy ticket code" onClick={copy}>
+                    <Copy size={17} aria-hidden="true" />
+                  </button>
+                </dd>
+              </dl>
+            </div>
+            {hasQr && <div className="ticket-qr">
+              <QRCodeCanvas ref={qr} value={ticket.ticketCode} size={224} marginSize={4} level="M" role="img" aria-label="QR code for your ticket" />
+            </div>}
+          </div>
+        </article>
+        <aside className="panel ticket-tools">
+          <h2 className="text-xl">Save a copy</h2>
+          <Field id="ticket-format" label="File format">
+            {(control) => <select {...control} value={format} disabled={downloading} onChange={(event) => setFormat(event.target.value)}>
+              <option value="png">PNG image</option><option value="pdf">PDF document</option>
+            </select>}
+          </Field>
+          <button type="button" className="button" disabled={downloading} onClick={download}>
+            <Download size={17} aria-hidden="true" /> {downloading ? 'Preparing ticket…' : 'Download ticket'}
+          </button>
+          <div className="ticket-secondary">
+            <Link className="editorial-link text-sm" to="/find-ticket">{ticket.status === 'waitlisted' ? 'Check current status' : 'Find another ticket'}</Link>
+            {canCancel && <button type="button" className="text-link min-h-11 text-left text-sm text-negative" onClick={() => setConfirming(true)}>Cancel registration</button>}
+          </div>
+        </aside>
       </div>
       {confirming && <ConfirmDialog
         title="Cancel your registration?" description="Enter the email used to register and confirm the cancellation."

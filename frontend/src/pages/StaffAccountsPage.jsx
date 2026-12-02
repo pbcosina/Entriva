@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
@@ -38,8 +39,7 @@ function StaffForm({ user, onCreated }) {
     { id: 'password', label: 'Temporary password', type: 'password', autoComplete: 'new-password', hint: 'Use at least 16 characters and share it privately.' },
   ];
   return (
-    <form className="panel form-stack mt-6 max-w-xl" onSubmit={submit} aria-busy={pending}>
-      <h2 className="text-xl">Create staff account</h2>
+    <form className="form-stack max-w-xl" onSubmit={submit} aria-busy={pending}>
       {fields.map(({ id, label, hint, ...input }) => (
         <Field key={id} id={'create-staff-' + id} label={label} hint={hint} error={error?.fields?.[id]}>
           {(control) => <input {...control} {...input} name={id} required readOnly={pending} />}
@@ -93,10 +93,15 @@ export function StaffAccountsPage() {
     <section className="container-shell page-section">
       <h1>Staff accounts</h1>
       <p className="page-intro">Create staff sign-ins and control who can access check-in and organizer tools.</p>
-      <StaffForm user={user} onCreated={(account) => {
-        notify('success', 'Account created for ' + account.username + '.');
-        accounts.retry();
-      }} />
+      <details className="staff-disclosure mt-6">
+        <summary>Create staff account <ChevronDown size={18} aria-hidden="true" /></summary>
+        <div className="staff-disclosure-content">
+          <StaffForm user={user} onCreated={(account) => {
+            notify('success', 'Account created for ' + account.username + '.');
+            accounts.retry();
+          }} />
+        </div>
+      </details>
       <h2 className="mt-8">Existing accounts</h2>
       {accounts.loading && <LoadingNotice>Loading staff accounts…</LoadingNotice>}
       {accounts.error && <ErrorNotice retry={accounts.retry}>{accounts.error.message}</ErrorNotice>}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LogOut } from 'lucide-react';
+import { BookOpen, CalendarDays, ChevronDown, LayoutDashboard, LogOut, ScanLine, UserRoundCog, Users } from 'lucide-react';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { formatCompactDate } from '../services/dates.js';
 import { logout, useStaffSession } from '../services/staffSession.jsx';
@@ -32,34 +32,44 @@ export function SignOutButton() {
 export function StaffLayout() {
   const { staff, loading, error, user, retry } = useStaffSession();
   const { pathname, search } = useLocation();
+  const [expanded, setExpanded] = useState(false);
   if (loading) return <div className="container-shell"><LoadingNotice>Checking your staff session…</LoadingNotice></div>;
   if (!user || error?.status === 401 || error?.status === 403) {
     return <Navigate to="/staff/sign-in" state={{ from: pathname + search }} replace />;
   }
   if (error) return <div className="container-shell"><ErrorNotice retry={retry}>{error.message}</ErrorNotice></div>;
 
+  const links = [
+    ['check-in', 'Check-in', ScanLine],
+    ...(staff.role === 'organizer' ? [
+      ['dashboard', 'Dashboard', LayoutDashboard], ['events', 'Manage events', CalendarDays],
+      ['attendees', 'Attendees', Users], ['accounts', 'Staff accounts', UserRoundCog], ['audit', 'Audit log', BookOpen],
+    ] : []),
+  ];
+  const active = links.find(([path]) => pathname === '/staff/' + path || pathname.startsWith('/staff/' + path + '/'));
+
   return (
-    <>
-      <div className="staff-bar">
-        <div className="container-shell staff-controls">
-          <nav aria-label="Staff tools" className="flex flex-wrap items-center gap-2">
-            <NavLink className="nav-item" to="/staff/check-in">Check-in</NavLink>
-            {staff.role === 'organizer' && <>
-              <NavLink className="nav-item" to="/staff/dashboard">Dashboard</NavLink>
-              <NavLink className="nav-item" to="/staff/events">Manage events</NavLink>
-              <NavLink className="nav-item" to="/staff/attendees">Attendees</NavLink>
-              <NavLink className="nav-item" to="/staff/accounts">Staff accounts</NavLink>
-              <NavLink className="nav-item" to="/staff/audit">Audit log</NavLink>
-            </>}
+    <div className="workspace">
+      <aside className="staff-rail">
+        <p className="rail-heading">Staff workspace</p>
+        <button className="rail-toggle" type="button" aria-label={'Staff tools, ' + (active?.[1] || 'workspace')}
+          aria-expanded={expanded} aria-controls="staff-resources" onClick={() => setExpanded((value) => !value)}>
+          <span>{active?.[1] || 'Staff workspace'}</span><ChevronDown size={18} aria-hidden="true" />
+        </button>
+        <div id="staff-resources" className="rail-body" data-expanded={expanded}>
+          <nav aria-label="Staff tools" className="rail-nav">
+            {links.map(([path, name, Icon]) => <NavLink key={path} className="rail-link" to={'/staff/' + path} onClick={() => setExpanded(false)}>
+              <Icon size={18} aria-hidden="true" /> {name}
+            </NavLink>)}
           </nav>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm text-muted">{staff.name}</span>
+          <div className="rail-profile">
+            <div><span>{staff.name}</span><small>{staff.role === 'organizer' ? 'Organizer' : 'Door staff'}</small></div>
             <SignOutButton />
           </div>
         </div>
-      </div>
-      <Outlet />
-    </>
+      </aside>
+      <div className="workspace-content"><Outlet /></div>
+    </div>
   );
 }
 

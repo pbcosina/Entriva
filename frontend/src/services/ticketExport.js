@@ -65,12 +65,12 @@ function drawTicket(ticket, qr) {
   const width = 600;
   const inset = 42;
   const scale = 2;
-  const font = 'Inter, "Segoe UI", sans-serif';
+  const font = 'Geist, "Segoe UI", sans-serif';
   const mono = 'Consolas, monospace';
   const palette = getComputedStyle(document.documentElement);
-  const brand = palette.getPropertyValue('--color-brand').trim() || '#184a3c';
-  const ink = palette.getPropertyValue('--color-ink').trim() || '#182824';
-  const muted = palette.getPropertyValue('--color-muted').trim() || '#52625b';
+  const brand = palette.getPropertyValue('--color-brand').trim() || '#702632';
+  const ink = palette.getPropertyValue('--color-ink').trim() || '#080705';
+  const muted = palette.getPropertyValue('--color-muted').trim() || '#40434e';
   const layout = [
     [null, ticket.event.title, '600 34px ' + font, 42],
     ['Event date', formatDate(ticket.event.startsAt)],

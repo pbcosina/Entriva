@@ -10,13 +10,15 @@ export function EventsPage() {
   const pagination = usePagination(data?.events.length || 0, 12);
   return (
     <section className="container-shell page-section">
-      <h1>Upcoming events</h1>
-      <p className="page-intro">Find a free event in Cebu and reserve your spot.</p>
+      <header className="public-heading">
+        <h1>Upcoming events</h1>
+        <p>Find a free event in Cebu and reserve your spot. Times are shown in Cebu time.</p>
+      </header>
       {loading && <LoadingNotice>Loading upcoming events…</LoadingNotice>}
       {error && <ErrorNotice retry={retry}>{error.message}</ErrorNotice>}
       {data && (data.events.length ? (
         <>
-          <div className="event-grid">{pageRows(data.events, pagination).map((event) => <EventCard key={event.id} event={event} />)}</div>
+          <div className="event-index" aria-label="Upcoming events">{pageRows(data.events, pagination).map((event) => <EventCard key={event.id} event={event} />)}</div>
           <Pagination {...pagination} changeSize={undefined} label="Upcoming events" />
         </>
       ) : <EmptyNotice title="No upcoming events">Check back for new events in Cebu.</EmptyNotice>)}
@@ -33,13 +35,13 @@ export function EventPage() {
       {loading && <LoadingNotice>Loading event…</LoadingNotice>}
       {error && <ErrorNotice retry={error.status === 404 ? undefined : retry}>{error.message}</ErrorNotice>}
       {event && (
-        <div className="event-detail">
-          <div>
+        <div className="event-detail public-event-detail">
+          <div className="event-story">
             <Availability value={event.availability} />
-            <h1 className="mt-3">{event.title}</h1>
-            <p className="page-intro">{event.description}</p>
+            <h1>{event.title}</h1>
+            <p className="event-description">{event.description}</p>
           </div>
-          <aside className="panel">
+          <aside className="panel fact-panel">
             <h2 className="text-xl">Event details</h2>
             <EventFacts event={event} showSpots />
             {event.availability === 'open' ? (

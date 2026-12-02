@@ -43,6 +43,14 @@ export function EmptyNotice({ title, children }) {
   return <div className="empty-notice"><h2>{title}</h2><p>{children}</p></div>;
 }
 
+export function RecordCell({ label, heading = false, children }) {
+  const Cell = heading ? 'th' : 'td';
+  return <Cell scope={heading ? 'row' : undefined} role={heading ? 'rowheader' : 'cell'} className={heading ? 'record-name' : undefined}>
+    <span className="record-label" aria-hidden="true">{label}</span>
+    <div className="min-w-0 wrap-anywhere">{children}</div>
+  </Cell>;
+}
+
 export function CooldownNotice({ seconds, message }) {
   if (!seconds) return null;
   return <p className="status status-warning flex flex-wrap gap-x-1">
