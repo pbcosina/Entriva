@@ -83,12 +83,12 @@ function Segments() {
   </DateInput>;
 }
 
-export function DateControl({ control, name, defaultValue, disabled = false }) {
+export function DateControl({ control, name, defaultValue, disabled = false, required = true }) {
   const [value, setValue] = useState(() => defaultValue ? parseDate(defaultValue) : null);
   const manilaToday = today(timeZone);
   return <I18nProvider locale="en-PH">
     <DatePicker {...fieldAccessibility(control)} id={control.id} className="picker-root" value={value}
-      onChange={setValue} placeholderValue={manilaToday} isDisabled={disabled} isRequired validationBehavior="aria">
+      onChange={setValue} placeholderValue={manilaToday} isDisabled={disabled} isRequired={required} validationBehavior="aria">
       <input type="hidden" name={name} value={value?.toString() ?? ''} />
       <Group className="field-control picker-trigger picker-temporal">
         <Segments />
@@ -114,11 +114,11 @@ export function DateControl({ control, name, defaultValue, disabled = false }) {
   </I18nProvider>;
 }
 
-export function TimeControl({ control, name, defaultValue, disabled = false }) {
+export function TimeControl({ control, name, defaultValue, disabled = false, required = true }) {
   const [value, setValue] = useState(() => defaultValue ? parseTime(defaultValue) : null);
   return <I18nProvider locale="en-PH">
     <TimeField {...fieldAccessibility(control)} id={control.id} className="picker-root" value={value} onChange={setValue}
-      hourCycle={12} granularity="minute" shouldForceLeadingZeros isDisabled={disabled} isRequired validationBehavior="aria">
+      hourCycle={12} granularity="minute" shouldForceLeadingZeros isDisabled={disabled} isRequired={required} validationBehavior="aria">
       <input type="hidden" name={name} value={value?.toString().slice(0, 5) ?? ''} />
       <Group className="field-control picker-trigger picker-temporal picker-time">
         <Segments />

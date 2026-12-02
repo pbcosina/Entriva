@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Pencil, Plus } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
-import { DateControl, optionEntries, SelectControl, TimeControl } from '../components/Pickers.jsx';
+import { DateControl, DateTimeFilter, optionEntries, SelectControl, TimeControl } from '../components/Pickers.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice, RecordCell } from '../components/ui.jsx';
 import { request } from '../services/api.js';
+import { defaultDateFilter, hasDateWindow, matchesDateWindow } from '../services/dateFilters.js';
 import { eventInputTimes, eventTime, formatCompactDate } from '../services/dates.js';
 import { useStaffSession } from '../services/staffSession.jsx';
 import { useResource } from '../services/useResource.js';
@@ -29,11 +30,15 @@ export function ManageEventsPage() {
   const [action, setAction] = useState(null);
   const [tab, setTab] = useState('');
   const [search, setSearch] = useState('');
+  const [dateFilter, setDateFilter] = useState(defaultDateFilter);
   const [selection, setSelection] = useState([]);
   const events = data?.events || [];
   const query = search.trim().toLowerCase();
-  const matches = events.filter(({ title, venue }) => [title, venue].some((value) => value.toLowerCase().includes(query)));
+  const dateWindow = hasDateWindow(dateFilter);
+  const matches = events.filter(({ title, venue, startsAt }) =>
+    [title, venue].some((value) => value.toLowerCase().includes(query)) && (!dateWindow || matchesDateWindow(startsAt, dateFilter)));
   const filtered = matches.filter((event) => !tab || event.status === tab);
+  if (dateFilter.order === 'asc') filtered.sort((first, second) => first.startsAt.localeCompare(second.startsAt));
   const pagination = usePagination(filtered.length);
   const rows = pageRows(filtered, pagination);
   const selected = rows.filter((event) => selection.includes(event.id));
@@ -44,7 +49,12 @@ export function ManageEventsPage() {
     'aria-label': 'Select all events on this page',
     checked: allSelected,
     mixed: selected.length > 0 && !allSelected,
+    disabled: !rows.length,
     onChange: (event) => setSelection(event.target.checked ? rows.map(({ id }) => id) : []),
+  };
+  const scheduleFilter = {
+    value: dateFilter, context: 'Scheduled event start',
+    onApply(next) { setDateFilter(next); resetPage(); },
   };
 
   function resetPage() {
@@ -130,40 +140,45 @@ export function ManageEventsPage() {
               title="Edit" aria-label={'Edit ' + selected[0].title}><Pencil size={17} aria-hidden="true" /></Link>}
             <button className="button button-secondary" type="button" onClick={() => setSelection([])}>Clear selection</button>
           </div>}
-          {rows.length ? <>
-            <div className="table-scroll record-frame mt-4" role="region" aria-label="Manage events table">
-              <div className="manage-page-select"><SelectionCheckbox {...pageSelection} /> <span aria-hidden="true">Select page</span></div>
-              <table className="data-table manage-events-table responsive-data" role="table">
-                <caption className="sr-only">Manage events. Times are shown in Cebu time.</caption>
-                <thead role="rowgroup"><tr role="row">
-                  <th scope="col" role="columnheader"><span className="sr-only">Selection</span><SelectionCheckbox {...pageSelection} /></th>
-                  {['Event name', 'Date and time', 'Venue', 'Registered / capacity', 'Status', 'Actions'].map((label) => <th key={label} scope="col" role="columnheader">{label}</th>)}
-                </tr></thead>
-                <tbody role="rowgroup">{rows.map((event) => (
-                  <tr key={event.id} role="row" data-selected={selection.includes(event.id)}>
-                    <td className="record-select" role="cell"><SelectionCheckbox aria-label={'Select ' + event.title} checked={selection.includes(event.id)}
-                      onChange={({ target }) => setSelection((ids) => target.checked ? [...ids, event.id] : ids.filter((id) => id !== event.id))} /></td>
-                    <RecordCell heading>{event.title}</RecordCell>
-                    <RecordCell label="Date and time"><time dateTime={event.startsAt} className="block font-medium">{formatCompactDate(event.startsAt)}</time><span className="text-muted">{eventTime(event)}</span></RecordCell>
-                    <RecordCell label="Venue">{event.venue}</RecordCell>
-                    <RecordCell label="Registered">{event.registeredCount} / {event.capacity}</RecordCell>
-                    <RecordCell label="Status"><span className={'badge ' + (event.status === 'published' ? 'badge-open' : 'badge-closed')}>{labels[event.status]}</span></RecordCell>
-                    <RecordCell label="Actions"><div className="event-row-actions">
-                      {event.status === 'draft' && <button className="text-link" type="button" aria-label={'Publish ' + event.title}
-                        onClick={() => setAction({ targets: [event], status: 'published' })}>Publish</button>}
-                      {event.status === 'published' && <button className="text-link" type="button" aria-label={'Close registration for ' + event.title}
-                        onClick={() => setAction({ targets: [event], status: 'closed' })}>Close registration</button>}
-                      {event.status === 'closed' && <span className="text-muted">—</span>}
-                    </div></RecordCell>
-                  </tr>
-                ))}</tbody>
-              </table>
+          <div className="table-scroll record-frame mt-4" role="region" aria-label="Manage events table">
+            <div className="manage-page-select"><SelectionCheckbox {...pageSelection} /> <span aria-hidden="true">Select page</span>
+              <DateTimeFilter {...scheduleFilter} mobile />
             </div>
-            <Pagination {...pagination} label="Manage events" setPage={(page) => {
-              if (page !== pagination.page) { setSelection([]); pagination.setPage(page); }
-            }} changeSize={(size) => { setSelection([]); pagination.changeSize(size); }} />
-          </> : <EmptyNotice title={events.length ? 'No matching events' : 'No events yet'}>
-            {events.length ? 'Try a different search or status.' : 'Create an event to get started.'}
+            <table className="data-table manage-events-table responsive-data" role="table">
+              <caption className="sr-only">Manage events. Times are shown in Cebu time.</caption>
+              <thead role="rowgroup"><tr role="row">
+                <th scope="col" role="columnheader"><span className="sr-only">Selection</span><SelectionCheckbox {...pageSelection} /></th>
+                <th scope="col" role="columnheader">Event name</th>
+                <th scope="col" role="columnheader" aria-sort={dateFilter.order === 'asc' ? 'ascending' : 'descending'}>
+                  <span className="date-filter-header">Date and time<DateTimeFilter {...scheduleFilter} /></span>
+                </th>
+                {['Venue', 'Registered / capacity', 'Status', 'Actions'].map((label) => <th key={label} scope="col" role="columnheader">{label}</th>)}
+              </tr></thead>
+              <tbody role="rowgroup">{rows.map((event) => (
+                <tr key={event.id} role="row" data-selected={selection.includes(event.id)}>
+                  <td className="record-select" role="cell"><SelectionCheckbox aria-label={'Select ' + event.title} checked={selection.includes(event.id)}
+                    onChange={({ target }) => setSelection((ids) => target.checked ? [...ids, event.id] : ids.filter((id) => id !== event.id))} /></td>
+                  <RecordCell heading>{event.title}</RecordCell>
+                  <RecordCell label="Date and time"><time dateTime={event.startsAt} className="block font-medium">{formatCompactDate(event.startsAt)}</time><span className="text-muted">{eventTime(event)}</span></RecordCell>
+                  <RecordCell label="Venue">{event.venue}</RecordCell>
+                  <RecordCell label="Registered">{event.registeredCount} / {event.capacity}</RecordCell>
+                  <RecordCell label="Status"><span className={'badge ' + (event.status === 'published' ? 'badge-open' : 'badge-closed')}>{labels[event.status]}</span></RecordCell>
+                  <RecordCell label="Actions"><div className="event-row-actions">
+                    {event.status === 'draft' && <button className="text-link" type="button" aria-label={'Publish ' + event.title}
+                      onClick={() => setAction({ targets: [event], status: 'published' })}>Publish</button>}
+                    {event.status === 'published' && <button className="text-link" type="button" aria-label={'Close registration for ' + event.title}
+                      onClick={() => setAction({ targets: [event], status: 'closed' })}>Close registration</button>}
+                    {event.status === 'closed' && <span className="text-muted">—</span>}
+                  </div></RecordCell>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <Pagination {...pagination} label="Manage events" setPage={(page) => {
+            if (page !== pagination.page) { setSelection([]); pagination.setPage(page); }
+          }} changeSize={(size) => { setSelection([]); pagination.changeSize(size); }} />
+          {!rows.length && <EmptyNotice title={events.length ? 'No matching events' : 'No events yet'}>
+            {events.length ? 'Try a different search or filter.' : 'Create an event to get started.'}
           </EmptyNotice>}
         </div>
       </>}

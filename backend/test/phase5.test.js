@@ -17,11 +17,16 @@ function fixtures() {
   function logQuery(rows) {
     return {
       get: async () => ({ docs: rows.map(snapshot) }),
-      orderBy: () => logQuery([...rows].sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis())),
+      orderBy: (_key, order) => logQuery([...rows].sort((a, b) =>
+        (order === 'asc' ? 1 : -1) * (a.createdAt.toMillis() - b.createdAt.toMillis()))),
       count: () => ({ get: async () => ({ data: () => ({ count: rows.length }) }) }),
       offset: (offset) => logQuery(rows.slice(offset)),
       limit: (size) => logQuery(rows.slice(0, size)),
-      where: (key, _operator, value) => logQuery(rows.filter((row) => row[key] === value)),
+      where: (key, operator, value) => logQuery(rows.filter((row) => {
+        if (operator === '>=') return row[key].toMillis() >= value.toMillis();
+        if (operator === '<') return row[key].toMillis() < value.toMillis();
+        return row[key] === value;
+      })),
       doc: () => ({ id: String(nextAuditId++) }),
     };
   }
@@ -76,6 +81,39 @@ test('audit pages include older records, apply both filters and retain organizer
   assert.equal(filtered.entries.length, 9);
   assert.equal(filtered.entries.at(-1).id, '1');
   assert.ok(filtered.entries.every(({ eventId, action }) => eventId === 'event-a' && action === 'event_published'));
+});
+
+test('audit date and time filters use Cebu dates, inclusive minutes, and sort before pagination', async (t) => {
+  const fixture = fixtures();
+  const record = (id, stamp, eventId = 'event-a', action = 'event_published') => ({
+    id, createdAt: Timestamp.fromDate(new Date(stamp)), eventId, action,
+  });
+  fixture.logs.push(
+    record('previous-day', '2026-11-30T15:59:59Z'),
+    record('midnight', '2026-11-30T16:00:00Z'),
+    ...Array.from({ length: 12 }, (_, i) => record('match-' + i, '2026-12-01T01:15:' + String(i).padStart(2, '0') + 'Z')),
+    record('last-minute', '2026-12-02T01:25:59Z'),
+    record('wrong-action', '2026-12-01T01:21:00Z', 'event-a', 'event_edited'),
+    record('wrong-event', '2026-12-01T01:22:00Z', 'event-b'),
+    record('next-minute', '2026-12-01T01:26:00Z'),
+    record('next-day', '2026-12-02T16:00:00Z'),
+  );
+  const request = await serve(t, fixture);
+  const get = async (query) => (await request('/staff/audit?' + query, 'organizer')).json();
+  const single = await get('page=1&fromDate=2026-12-01&order=asc');
+  assert.equal(single.total, 16);
+  assert.equal(single.entries[0].id, 'midnight');
+  const filters = '&fromDate=2026-12-01&toDate=2026-12-02&fromTime=09:15&toTime=09:25&eventId=event-a&action=event_published';
+  const newest = await get('page=1&order=desc' + filters);
+  assert.equal(newest.total, 13);
+  assert.equal(newest.entries[0].id, 'last-minute');
+  const secondPage = await get('page=2&order=asc' + filters);
+  assert.deepEqual(secondPage.entries.map(({ id }) => id), ['match-10', 'match-11', 'last-minute']);
+  const exactMinute = await get('page=1&fromTime=09:25&toTime=09:25');
+  assert.deepEqual(exactMinute.entries.map(({ id }) => id), ['last-minute']);
+  for (const query of ['fromDate=2026-02-30', 'fromDate=2026-12-02&toDate=2026-12-01', 'fromTime=15:00&toTime=09:00', 'order=wrong']) {
+    assert.equal((await request('/staff/audit?page=1&' + query, 'organizer')).status, 400);
+  }
 });
 
 test('paged audit resolves names only for referenced records and retains IDs and details', async (t) => {

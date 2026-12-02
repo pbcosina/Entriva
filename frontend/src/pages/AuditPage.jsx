@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Pagination } from '../components/Pagination.jsx';
-import { EventCombobox, optionEntries, SelectControl } from '../components/Pickers.jsx';
+import { DateTimeFilter, EventCombobox, optionEntries, SelectControl } from '../components/Pickers.jsx';
 import { EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
 import { formatCompactDate, formatTime } from '../services/dates.js';
+import { defaultDateFilter, hasDateWindow } from '../services/dateFilters.js';
 import { useStaffSession } from '../services/staffSession.jsx';
 import { useResource } from '../services/useResource.js';
 
@@ -83,11 +84,17 @@ export function AuditPage() {
   const [eventId, setEventId] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const params = new URLSearchParams({ page, pageSize, action, eventId });
+  const [dateFilter, setDateFilter] = useState(defaultDateFilter);
+  const params = new URLSearchParams({ page, pageSize, action, eventId, ...dateFilter });
   const audit = useResource('/staff/audit?' + params, user);
   const total = (audit.data || audit.previousData)?.total || 0;
   const currentPage = audit.data?.page || Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
   const titles = new Map((events.data?.events || []).map((event) => [event.id, event.title]));
+  const hasFilters = action || eventId || hasDateWindow(dateFilter);
+  const auditFilter = {
+    value: dateFilter, context: 'Recorded action',
+    onApply(next) { setDateFilter(next); setPage(1); },
+  };
 
   return (
     <section className="container-shell page-section max-sm:py-7">
@@ -107,21 +114,24 @@ export function AuditPage() {
       {events.error && <ErrorNotice retry={events.retry}>Event filter options could not be loaded.</ErrorNotice>}
       {audit.loading && <LoadingNotice>Loading audit records…</LoadingNotice>}
       {audit.error && <ErrorNotice retry={audit.retry}>{audit.error.message}</ErrorNotice>}
-      {audit.data && (audit.data.entries.length ? (
-        <div className="audit-frame mt-5">
-          <table className="data-table audit-table" role="table">
-            <caption className="sr-only">Audit log. Times are shown in Cebu time.</caption>
-            <thead role="rowgroup"><tr role="row">
-              {columns.map((column) => <th key={column} scope="col" role="columnheader">{column}</th>)}
-            </tr></thead>
-            <tbody role="rowgroup">
-              {audit.data.entries.map((entry) => <AuditRow key={entry.id} entry={entry} eventTitle={titles.get(entry.eventId)} />)}
-            </tbody>
-          </table>
-        </div>
-      ) : <EmptyNotice title={action || eventId ? 'No matching actions' : 'No audit activity yet'}>
-        {action || eventId ? 'Try a different action or event.' : 'New activity will appear here.'}
-      </EmptyNotice>)}
+      <div className="audit-frame mt-5" aria-busy={audit.loading}>
+        <div className="audit-mobile-filters"><DateTimeFilter {...auditFilter} mobile /></div>
+        <table className="data-table audit-table" role="table">
+          <caption className="sr-only">Audit log. Times are shown in Cebu time.</caption>
+          <thead role="rowgroup"><tr role="row">
+            <th scope="col" role="columnheader" aria-sort={dateFilter.order === 'asc' ? 'ascending' : 'descending'}>
+              <span className="date-filter-header">{columns[0]}<DateTimeFilter {...auditFilter} /></span>
+            </th>
+            {columns.slice(1).map((column) => <th key={column} scope="col" role="columnheader">{column}</th>)}
+          </tr></thead>
+          <tbody role="rowgroup">
+            {audit.data?.entries.map((entry) => <AuditRow key={entry.id} entry={entry} eventTitle={titles.get(entry.eventId)} />)}
+          </tbody>
+        </table>
+      </div>
+      {audit.data?.entries.length === 0 && <EmptyNotice title={hasFilters ? 'No matching actions' : 'No audit activity yet'}>
+        {hasFilters ? 'Try a different action, event, or date and time filter.' : 'New activity will appear here.'}
+      </EmptyNotice>}
       <Pagination label="Audit log" page={currentPage} pageSize={pageSize} total={total} loading={audit.loading}
         setPage={setPage} changeSize={(size) => { setPageSize(size); setPage(1); }} />
     </section>

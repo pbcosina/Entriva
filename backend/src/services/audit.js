@@ -1,6 +1,25 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { cleanText, isEventId, isTicketCode } from '../domain/validation.js';
+import { manilaEventInstant } from '../domain/manila-time.js';
 import { HttpError } from '../middleware/http.js';
+
+const manilaClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const dayMs = 86_400_000;
+
+function auditDateBounds(fromDate, toDate) {
+  if (!fromDate && !toDate) return null;
+  try {
+    const start = manilaEventInstant(fromDate || toDate, '00:00');
+    const end = manilaEventInstant(toDate || fromDate, '00:00');
+    if (end >= start) return [Timestamp.fromDate(start), Timestamp.fromMillis(end.getTime() + dayMs)];
+  } catch {
+    // The organizer receives the same validation error for malformed or reversed dates.
+  }
+  throw new HttpError(400, 'Enter a valid audit date range.');
+}
 
 export function staffActor({ uid, role }) {
   return { actorId: uid, actorType: 'staff', actorRole: role };
@@ -62,32 +81,51 @@ async function withDisplayNames(db, docs) {
   }));
 }
 
-export async function listAuditPage(db, { page, pageSize = '10', action = '', eventId = '' }) {
+export async function listAuditPage(db, {
+  page, pageSize = '10', action = '', eventId = '', fromDate = '', toDate = '', fromTime = '', toTime = '', order = 'desc',
+}) {
   if (typeof page !== 'string' || !/^[1-9]\d{0,8}$/.test(page) ||
       !['10', '25', '50'].includes(pageSize) ||
       typeof action !== 'string' || (action && !/^[a-z_]{1,50}$/.test(action)) ||
-      typeof eventId !== 'string' || (eventId && !isEventId(eventId))) {
+      typeof eventId !== 'string' || (eventId && !isEventId(eventId)) ||
+      ![fromDate, toDate, fromTime, toTime].every((value) => typeof value === 'string') ||
+      !['asc', 'desc'].includes(order)) {
     throw new HttpError(400, 'Invalid audit log filters or pagination.');
   }
+  if ([fromTime, toTime].some((time) => time && !validTime.test(time)) || (fromTime && toTime && fromTime > toTime)) {
+    throw new HttpError(400, 'Enter a valid audit time range.');
+  }
+  const bounds = auditDateBounds(fromDate, toDate);
   const size = Number(pageSize);
   const currentPage = (total) => Math.min(Number(page), Math.max(1, Math.ceil(total / size)));
   const logs = db.collection('audit_logs');
+  const ordered = (bounds ? logs.where('createdAt', '>=', bounds[0]).where('createdAt', '<', bounds[1]) : logs)
+    .orderBy('createdAt', order);
 
-  if (action || eventId) {
-    // Use an existing single-field index, then combine filters and order the matches.
-    const snapshot = await (eventId ? logs.where('eventId', '==', eventId) : logs.where('action', '==', action)).get();
-    const matches = snapshot.docs.filter((doc) => doc.get('createdAt') && (!action || doc.get('action') === action))
-      .sort((a, b) => {
+  if (action || eventId || fromTime || toTime) {
+    // Reuse single-field indexes. A recurring time-of-day window is evaluated after the indexed query.
+    const equality = !bounds && (eventId ? logs.where('eventId', '==', eventId) : action && logs.where('action', '==', action));
+    const snapshot = await (equality || ordered).get();
+    const matches = snapshot.docs.filter((doc) => {
+      const stamp = doc.get('createdAt');
+      if (!stamp || (action && doc.get('action') !== action) || (eventId && doc.get('eventId') !== eventId)) return false;
+      if (!fromTime && !toTime) return true;
+      const time = manilaClock.format(stamp.toDate());
+      return (!fromTime || time >= fromTime) && (!toTime || time <= toTime);
+    });
+    if (equality) {
+      const direction = order === 'asc' ? 1 : -1;
+      matches.sort((a, b) => {
         const first = a.get('createdAt');
         const second = b.get('createdAt');
-        return second.seconds - first.seconds || second.nanoseconds - first.nanoseconds || (a.id < b.id ? 1 : -1);
+        return direction * (first.seconds - second.seconds || first.nanoseconds - second.nanoseconds || (a.id < b.id ? -1 : 1));
       });
+    }
     const current = currentPage(matches.length);
     const start = (current - 1) * size;
     return { entries: await withDisplayNames(db, matches.slice(start, start + size)), total: matches.length, page: current };
   }
 
-  const ordered = logs.orderBy('createdAt', 'desc');
   const { count: total } = (await ordered.count().get()).data();
   const current = currentPage(total);
   const snapshot = total && await ordered.offset((current - 1) * size).limit(size).get();
