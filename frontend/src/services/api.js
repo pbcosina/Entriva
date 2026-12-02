@@ -1,10 +1,13 @@
+import { retryDeadline } from './retryAfter.js';
+
 const base = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 export class ApiError extends Error {
-  constructor(status, data) {
-    super(data.message || 'The request could not be completed.');
+  constructor(status, data, retryAfter) {
+    super(status === 429 ? 'Too many requests. Please try again shortly.' : data.message || 'The request could not be completed.');
     this.status = status;
     this.fields = data.fields || {};
+    this.retryAt = status === 429 ? retryDeadline(retryAfter, data) : 0;
   }
 }
 
@@ -38,6 +41,7 @@ export async function request(path, { data, user, signal, file = false, method =
     return { blob: await response.blob(), filename };
   }
   const json = await response.json().catch(() => null);
+  if (response.status === 429) throw new ApiError(429, json || {}, response.headers.get('Retry-After'));
   if (!json) throw new Error('Entriva is temporarily unavailable. Try again in a moment.');
   if (!response.ok) throw new ApiError(response.status, json);
   return json;

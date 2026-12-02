@@ -4,7 +4,7 @@ import { requireOrganizer, requireStaff } from '../middleware/staff.js';
 import { attendeeCsv } from '../domain/attendee-csv.js';
 import { checkInCount, createEvent, dashboardEvents, getManagedEvent, listManagedEvents, listStaffEvents, updateEvent, updateEventStatus } from '../services/events.js';
 import { cancelRegistration, checkIn, listAttendees, promoteNext, undoCheckIn } from '../services/registrations.js';
-import { listAudit } from '../services/audit.js';
+import { listAudit, listAuditPage } from '../services/audit.js';
 import { createStaffAccount, listStaffAccounts, updateStaffAccount } from '../services/staff-accounts.js';
 
 export function staffRoutes(db, auth, limitCheckIn, notify) {
@@ -18,8 +18,12 @@ export function staffRoutes(db, auth, limitCheckIn, notify) {
   router.get('/manage/events/:eventId', requireOrganizer, async (req, res) => res.json(await getManagedEvent(db, req.params.eventId)));
   router.post('/manage/events', requireOrganizer, async (req, res) => res.status(201).json(await createEvent(db, req.body, req.staff)));
   router.put('/manage/events/:eventId', requireOrganizer, async (req, res) => res.json(await updateEvent(db, req.params.eventId, req.body, req.staff)));
-  router.post('/manage/events/:eventId/status', requireOrganizer, async (req, res) => res.json(await updateEventStatus(db, req.params.eventId, req.body?.status, req.staff)));
-  router.get('/audit', requireOrganizer, async (_req, res) => res.json({ entries: await listAudit(db) }));
+  router.post('/manage/events/:eventId/status', requireOrganizer, async (req, res) => res.json(
+    await updateEventStatus(db, req.params.eventId, req.body?.status, req.staff, req.body?.expectedStatus),
+  ));
+  router.get('/audit', requireOrganizer, async (req, res) => res.json(
+    req.query.page === undefined ? { entries: await listAudit(db) } : await listAuditPage(db, req.query),
+  ));
   router.get('/manage/accounts', requireOrganizer, async (_req, res) => res.json({ accounts: await listStaffAccounts(db) }));
   router.post('/manage/accounts', requireOrganizer, async (req, res) => res.status(201).json(await createStaffAccount(db, auth, req.body, req.staff)));
   router.put('/manage/accounts/:uid', requireOrganizer, async (req, res) => res.json(await updateStaffAccount(db, req.params.uid, req.body, req.staff)));

@@ -1,61 +1,179 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { EventFacts } from '../components/events.jsx';
+import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
 import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
 import { request } from '../services/api.js';
-import { eventInputTimes } from '../services/dates.js';
+import { eventInputTimes, eventTime, formatCompactDate } from '../services/dates.js';
 import { useStaffSession } from '../services/staffSession.jsx';
 import { useResource } from '../services/useResource.js';
 
 const endpoint = '/staff/manage/events';
 const labels = { draft: 'Draft', published: 'Published', closed: 'Closed' };
+const statusTabs = Object.entries({ '': 'All Events', ...labels });
+
+function SelectionCheckbox({ mixed = false, ...props }) {
+  const input = useRef(null);
+  useEffect(() => { input.current.indeterminate = mixed; }, [mixed]);
+  return <label className="event-checkbox"><input ref={input} type="checkbox" {...props} /></label>;
+}
+
+const editPath = (id) => '/staff/events/' + encodeURIComponent(id) + '/edit';
 
 export function ManageEventsPage() {
   const { user } = useStaffSession();
   const { data, loading, error, retry } = useResource(endpoint, user);
   const [action, setAction] = useState(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(null);
+  const [tab, setTab] = useState('');
+  const [search, setSearch] = useState('');
+  const [selection, setSelection] = useState([]);
+  const events = data?.events || [];
+  const query = search.trim().toLowerCase();
+  const matches = events.filter(({ title, venue }) => [title, venue].some((value) => value.toLowerCase().includes(query)));
+  const filtered = matches.filter((event) => !tab || event.status === tab);
+  const pagination = usePagination(filtered.length);
+  const rows = pageRows(filtered, pagination);
+  const selected = rows.filter((event) => selection.includes(event.id));
+  const drafts = selected.filter((event) => event.status === 'draft');
+  const published = selected.filter((event) => event.status === 'published');
+  const allSelected = rows.length > 0 && selected.length === rows.length;
+
+  function resetPage() {
+    setSelection([]);
+    pagination.setPage(1);
+  }
+
+  function changeTab(status) {
+    if (status === tab) return;
+    setTab(status);
+    resetPage();
+  }
+
+  function navigateTabs(event, index) {
+    const last = statusTabs.length - 1;
+    const target = {
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowRight: index === last ? 0 : index + 1,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (!Number.isInteger(target)) return;
+    event.preventDefault();
+    event.currentTarget.parentElement.children[target].focus();
+    changeTab(statusTabs[target][0]);
+  }
+
+  async function changeStatus() {
+    const { targets, status } = action;
+    const failures = [];
+    for (let start = 0; start < targets.length; start += 5) {
+      const batch = targets.slice(start, start + 5);
+      const results = await Promise.allSettled(batch.map((event) => request(endpoint + '/' + encodeURIComponent(event.id) + '/status', {
+        user, data: { status, expectedStatus: event.status },
+      })));
+      for (const [index, result] of results.entries()) {
+        if (result.status === 'rejected') {
+          const { id, title } = batch[index];
+          failures.push({ id, title, message: result.reason.message });
+        }
+      }
+    }
+    const changed = targets.length - failures.length;
+    setNotice({ changed, failures, status });
+    setSelection([]);
+    retry();
+  }
 
   return (
-    <section className="container-shell page-section">
+    <section className="container-shell page-section max-sm:py-7">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div><h1>Manage events</h1><p className="page-intro">Create drafts, publish events, and close registration.</p></div>
         <Link className="button" to="/staff/events/new"><Plus size={17} aria-hidden="true" /> New event</Link>
       </div>
-      {notice && <p className="status status-success mt-5" role="status">{notice}</p>}
+      {notice && <div className={'status mt-5 status-' + (notice.failures.length ? (notice.changed ? 'warning' : 'error') : 'success')} role="status">
+        <p>{notice.changed} {notice.changed === 1 ? 'event' : 'events'} {notice.status === 'published' ? 'published' : 'closed'}.{notice.failures.length > 0 && ' ' + notice.failures.length + ' failed.'}</p>
+        {notice.failures.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">
+          {notice.failures.map(({ title, message, id }) => <li key={id} className="wrap-anywhere">{title} — {message}</li>)}
+        </ul>}
+      </div>}
       {loading && <LoadingNotice>Loading events…</LoadingNotice>}
       {error && <ErrorNotice retry={retry}>{error.message}</ErrorNotice>}
-      {data && (data.events.length ? (
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          {data.events.map((event) => (
-            <article className="panel" key={event.id}>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h2 className="text-xl wrap-anywhere">{event.title}</h2>
-                <span className={'badge ' + (event.status === 'published' ? 'badge-open' : 'badge-closed')}>{labels[event.status]}</span>
-              </div>
-              <EventFacts event={event} />
-              <p className="mt-3 text-sm text-muted">{event.registeredCount} / {event.capacity} registered</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Link className="button button-secondary" to={'/staff/events/' + event.id + '/edit'}>Edit event</Link>
-                {event.status === 'draft' && <button className="button" type="button" onClick={() => setAction({ event, status: 'published' })}>Publish</button>}
-                {event.status === 'published' && <button className="button button-secondary" type="button" onClick={() => setAction({ event, status: 'closed' })}>Close registration</button>}
-              </div>
-            </article>
+      {data && <>
+        <div className="mt-6 max-w-sm">
+          <Field id="manage-event-search" label="Search events">
+            {(control) => <input {...control} type="search" placeholder="Search by name or venue" value={search}
+              onChange={(event) => { setSearch(event.target.value); resetPage(); }} />}
+          </Field>
+        </div>
+        <div className="event-filters" role="tablist" aria-label="Event status">
+          {statusTabs.map(([status, label], index) => (
+            <button key={status} id={'event-tab-' + (status || 'all')} type="button" role="tab" aria-selected={tab === status}
+              aria-controls="event-status-results" tabIndex={tab === status ? 0 : -1}
+              onClick={() => changeTab(status)} onKeyDown={(event) => navigateTabs(event, index)}>
+              {label} <span>{status ? matches.filter((event) => event.status === status).length : matches.length}</span>
+            </button>
           ))}
         </div>
-      ) : <EmptyNotice title="No events yet">Create an event to get started.</EmptyNotice>)}
+        <div id="event-status-results" role="tabpanel" aria-labelledby={'event-tab-' + (tab || 'all')} tabIndex={rows.length ? undefined : 0}>
+          <p className="sr-only" role="status">{selected.length} selected</p>
+          {selected.length > 0 && <div className="event-bulk" role="group" aria-label="Selected event actions">
+            <span className="font-semibold">{selected.length} selected</span>
+            <button className="button button-secondary" type="button" disabled={!drafts.length}
+              onClick={() => setAction({ targets: drafts, status: 'published', bulk: true })}>Publish ({drafts.length})</button>
+            <button className="button button-secondary" type="button" disabled={!published.length}
+              onClick={() => setAction({ targets: published, status: 'closed', bulk: true })}>Close registration ({published.length})</button>
+            {selected.length === 1 && <Link className="button button-secondary" to={editPath(selected[0].id)}>Edit</Link>}
+            <button className="button button-secondary" type="button" onClick={() => setSelection([])}>Clear selection</button>
+          </div>}
+          {rows.length ? <>
+            <p className="mt-4 text-sm text-muted md:hidden" id="manage-events-scroll">Scroll the table to see more columns.</p>
+            <div className="table-scroll mt-2 md:mt-4" tabIndex={0} role="region" aria-label="Manage events table" aria-describedby="manage-events-scroll">
+              <table className="data-table manage-events-table">
+                <caption className="sr-only">Manage events. Times are shown in Cebu time.</caption>
+                <thead><tr>
+                  <th scope="col"><SelectionCheckbox aria-label="Select all events on this page" checked={allSelected}
+                    mixed={selected.length > 0 && !allSelected} onChange={(event) => setSelection(event.target.checked ? rows.map(({ id }) => id) : [])} /></th>
+                  {['Event name', 'Date and time', 'Venue', 'Registered / capacity', 'Status', 'Actions'].map((label) => <th key={label} scope="col">{label}</th>)}
+                </tr></thead>
+                <tbody>{rows.map((event) => (
+                  <tr key={event.id} data-selected={selection.includes(event.id)}>
+                    <td><SelectionCheckbox aria-label={'Select ' + event.title} checked={selection.includes(event.id)}
+                      onChange={({ target }) => setSelection((ids) => target.checked ? [...ids, event.id] : ids.filter((id) => id !== event.id))} /></td>
+                    <th scope="row" className="font-semibold wrap-anywhere">{event.title}</th>
+                    <td><time dateTime={event.startsAt} className="block font-medium">{formatCompactDate(event.startsAt)}</time><span className="text-muted">{eventTime(event)}</span></td>
+                    <td className="wrap-anywhere">{event.venue}</td>
+                    <td>{event.registeredCount} / {event.capacity}</td>
+                    <td><span className={'badge ' + (event.status === 'published' ? 'badge-open' : 'badge-closed')}>{labels[event.status]}</span></td>
+                    <td><div className="event-row-actions">
+                      <Link className="text-link" aria-label={'Edit ' + event.title} to={editPath(event.id)}>Edit</Link>
+                      {event.status === 'draft' && <button className="text-link" type="button" aria-label={'Publish ' + event.title}
+                        onClick={() => setAction({ targets: [event], status: 'published' })}>Publish</button>}
+                      {event.status === 'published' && <button className="text-link" type="button" aria-label={'Close registration for ' + event.title}
+                        onClick={() => setAction({ targets: [event], status: 'closed' })}>Close registration</button>}
+                    </div></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+            <Pagination {...pagination} label="Manage events" setPage={(page) => {
+              if (page !== pagination.page) { setSelection([]); pagination.setPage(page); }
+            }} changeSize={(size) => { setSelection([]); pagination.changeSize(size); }} />
+          </> : <EmptyNotice title={events.length ? 'No matching events' : 'No events yet'}>
+            {events.length ? 'Try a different search or status.' : 'Create an event to get started.'}
+          </EmptyNotice>}
+        </div>
+      </>}
       {action && <ConfirmDialog
-        title={action.status === 'published' ? 'Publish this event?' : 'Close registration?'}
-        description={action.status === 'published' ? action.event.title + ' will be visible on the public events page if it has not ended.' : 'New registrations and waitlist promotions will stop for ' + action.event.title + '.'}
-        label={action.status === 'published' ? 'Publish event' : 'Close registration'}
+        title={action.status === 'published' ? 'Publish ' + (action.bulk ? 'selected drafts?' : 'this event?') : 'Close registration?'}
+        description={(action.bulk
+          ? action.targets.length + ' eligible ' + (action.targets.length === 1 ? 'event will change status.' : 'events will change status.')
+          : action.targets[0].title + ' will be ' + (action.status === 'published' ? 'published.' : 'closed.')) +
+          (action.status === 'published' ? ' Upcoming and ongoing published events appear on the public events page.' : ' New registrations and waitlist promotions will stop.')}
+        label={action.status === 'published' ? 'Publish' : 'Close registration'}
         danger={action.status === 'closed'}
         onClose={() => setAction(null)}
-        onConfirm={async () => {
-          await request(endpoint + '/' + action.event.id + '/status', { user, data: { status: action.status } });
-          setNotice(action.status === 'published' ? 'Event published.' : 'Registration closed.');
-          retry();
-        }}
+        onConfirm={changeStatus}
       />}
     </section>
   );

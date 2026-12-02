@@ -30,6 +30,7 @@ export function useResource(path, user, refreshMs = 0) {
   const current = sameResource && response.attempt === attempt;
   return {
     data: sameResource ? response.data : null,
+    previousData: !sameResource && response?.user === user ? response?.data : null,
     error: current ? response.error : null,
     loading: Boolean(path && !current && !(sameResource && response.data)),
     retry: () => setAttempt((value) => value + 1),

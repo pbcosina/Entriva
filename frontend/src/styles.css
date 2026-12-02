@@ -67,10 +67,37 @@
   .field-control:disabled { @apply cursor-not-allowed bg-paper text-muted; }
   .panel { @apply rounded-panel border border-line bg-surface p-5 sm:p-6; }
   .table-scroll { @apply overflow-x-auto rounded-panel border border-line; }
+  .table-scroll:focus-visible { outline-offset: 2px; }
   .data-table { @apply w-full border-collapse bg-surface text-left text-sm tabular-nums; }
   .data-table th, .data-table td { @apply border-b border-line px-4 py-3; }
   .data-table thead { @apply bg-paper; }
-  .data-table tbody tr:last-child td { @apply border-b-0; }
+  .data-table tbody tr:last-child :is(td, th) { @apply border-b-0; }
+  .pagination { @apply mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-line py-4; }
+  .pagination-size { @apply flex items-center gap-2 text-sm font-medium text-muted; }
+  .pagination-size select { @apply w-auto; }
+  .pagination-pages { @apply flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-start; }
+  .pagination-numbers { @apply hidden flex-wrap items-center gap-1 text-muted sm:flex; }
+  .pagination .button { @apply min-w-11 px-2.5; }
+  .pagination .button[aria-current="page"] { @apply border-brand bg-positive-bg text-brand; }
+  .pagination .button:disabled, .event-bulk .button:disabled { @apply border-line bg-paper text-muted; }
+  .event-filters { @apply mt-5 flex flex-wrap gap-x-2 gap-y-1 border-b border-line sm:gap-x-4; }
+  .event-filters button { @apply inline-flex min-h-11 items-center gap-1 border-b-2 border-transparent px-0.5 text-sm font-semibold text-muted hover:text-brand sm:gap-2 sm:px-1; }
+  .event-filters button[aria-selected="true"] { @apply border-brand text-brand; }
+  .event-filters span { @apply rounded-full bg-[#e9ede7] px-1.5 py-0.5 text-xs tabular-nums sm:px-2; }
+  .event-filters [aria-selected="true"] span { @apply bg-positive-bg; }
+  .event-bulk { @apply mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-positive-bg p-3 text-sm; }
+  .event-bulk > span { @apply mr-2; }
+  .manage-events-table { @apply min-w-[49rem]; }
+  .manage-events-table :is(td, th) { @apply align-middle; }
+  .manage-events-table :is(td, th):first-child { @apply sticky left-0 z-10 bg-surface px-1; }
+  .manage-events-table thead th:first-child { @apply bg-paper; }
+  .manage-events-table tr[data-selected="true"] :is(td, th) { @apply bg-positive-bg; }
+  .event-checkbox { @apply grid size-11 cursor-pointer place-items-center; }
+  .event-checkbox input { @apply size-4 cursor-pointer accent-brand; }
+  .event-row-actions { @apply flex flex-wrap gap-x-3 whitespace-nowrap text-brand; }
+  .event-row-actions > * { @apply inline-flex min-h-11 items-center; }
+  .ticket-code { @apply flex items-center gap-2; }
+  .ticket-code button { @apply shrink-0 px-3; }
   .status { @apply rounded-md px-3 py-2 text-sm font-medium; }
   .status-success { @apply bg-positive-bg text-positive; }
   .status-warning { @apply bg-caution-bg text-caution; }

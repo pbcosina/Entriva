@@ -1,11 +1,13 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { Availability, EventCard, EventFacts } from '../components/events.jsx';
+import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
 import { EmptyNotice, ErrorNotice, LoadingNotice } from '../components/ui.jsx';
 import { useResource } from '../services/useResource.js';
 
 export function EventsPage() {
   const { data, error, loading, retry } = useResource('/events');
+  const pagination = usePagination(data?.events.length || 0, 12);
   return (
     <section className="container-shell page-section">
       <h1>Upcoming events</h1>
@@ -13,7 +15,10 @@ export function EventsPage() {
       {loading && <LoadingNotice>Loading upcoming events…</LoadingNotice>}
       {error && <ErrorNotice retry={retry}>{error.message}</ErrorNotice>}
       {data && (data.events.length ? (
-        <div className="event-grid">{data.events.map((event) => <EventCard key={event.id} event={event} />)}</div>
+        <>
+          <div className="event-grid">{pageRows(data.events, pagination).map((event) => <EventCard key={event.id} event={event} />)}</div>
+          <Pagination {...pagination} changeSize={undefined} label="Upcoming events" />
+        </>
       ) : <EmptyNotice title="No upcoming events">Check back for new events in Cebu.</EmptyNotice>)}
     </section>
   );

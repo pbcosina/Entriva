@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { RegistrationBadge } from '../components/events.jsx';
 import { EventPicker } from '../components/staff.jsx';
+import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
 import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { formatDateTime } from '../services/dates.js';
@@ -16,6 +17,8 @@ function AttendeeTable({ data, onAction }) {
     fullName.toLowerCase().includes(query) || ticketCode.toLowerCase().includes(query));
   const waiting = data.attendees.filter((row) => row.status === 'waitlisted')
     .sort((a, b) => a.waitlistPosition - b.waitlistPosition);
+  const pagination = usePagination(matches.length);
+  const waitlistPages = usePagination(waiting.length);
 
   return (
     <div className="mt-6">
@@ -31,18 +34,19 @@ function AttendeeTable({ data, onAction }) {
               onClick={() => onAction('promote', waiting[0])}>Promote next attendee</button>
           </div>
           <ol className="mt-3 divide-y divide-line">
-            {waiting.map((row) => <li key={row.ticketCode} className="flex items-baseline gap-3 py-2">
+            {pageRows(waiting, waitlistPages).map((row) => <li key={row.ticketCode} className="flex items-baseline gap-3 py-2">
               <span className="font-semibold tabular-nums text-brand">#{row.waitlistPosition}</span>
               <span className="wrap-anywhere">{row.fullName}</span>
             </li>)}
           </ol>
+          <Pagination {...waitlistPages} label="Waitlist" />
           {data.event.availability !== 'open' && <p className="field-hint">A spot must be available and registration must be open before a promotion.</p>}
         </section>
       )}
       {data.attendees.length > 0 && (
         <div className="mt-5 max-w-sm">
           <Field id="attendee-search" label="Search attendees" hint="Search by name or ticket code.">
-            {(control) => <input {...control} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />}
+            {(control) => <input {...control} type="search" value={search} onChange={(event) => { setSearch(event.target.value); pagination.setPage(1); }} />}
           </Field>
         </div>
       )}
@@ -51,34 +55,37 @@ function AttendeeTable({ data, onAction }) {
           {query ? 'Try another name or ticket code.' : 'New registrations for this event will appear here.'}
         </EmptyNotice>
       ) : (
-        <div className="table-scroll mt-5" tabIndex={0} role="region" aria-label="Event attendees">
-          <table className="data-table attendees-table">
-            <caption className="sr-only">Attendees for {data.event.title}. Times are in Cebu time.</caption>
-            <thead>
-              <tr>{['Full name', 'Email', 'Mobile number', 'Ticket code', 'Registered at', 'Registration status', 'Actions'].map((name) => (
-                <th key={name} scope="col">{name}</th>
-              ))}</tr>
-            </thead>
-            <tbody>
-              {matches.map((row) => (
-                <tr key={row.ticketCode}>
-                  <th scope="row" className="font-medium">{row.fullName}</th>
-                  <td>{row.email}</td><td>{row.mobile}</td><td><code>{row.ticketCode}</code></td>
-                  <td>{formatDateTime(row.registeredAt)}</td>
-                  <td><RegistrationBadge status={row.status} /></td>
-                  <td>
-                    {['confirmed', 'waitlisted'].includes(row.status) && (
-                      <button className="text-link whitespace-nowrap" type="button" aria-label={'Cancel registration for ' + row.fullName} onClick={() => onAction('cancel', row)}>Cancel</button>
-                    )}
-                    {row.status === 'checked_in' && (
-                      <button className="text-link whitespace-nowrap" type="button" aria-label={'Undo check-in for ' + row.fullName} onClick={() => onAction('undo', row)}>Undo check-in</button>
-                    )}
-                    {row.status === 'cancelled' && <span className="text-muted">—</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div>
+          <div className="table-scroll mt-5" tabIndex={0} role="region" aria-label="Event attendees">
+            <table className="data-table attendees-table">
+              <caption className="sr-only">Attendees for {data.event.title}. Times are in Cebu time.</caption>
+              <thead>
+                <tr>{['Full name', 'Email', 'Mobile number', 'Ticket code', 'Registered at', 'Registration status', 'Actions'].map((name) => (
+                  <th key={name} scope="col">{name}</th>
+                ))}</tr>
+              </thead>
+              <tbody>
+                {pageRows(matches, pagination).map((row) => (
+                  <tr key={row.ticketCode}>
+                    <th scope="row" className="font-medium">{row.fullName}</th>
+                    <td>{row.email}</td><td>{row.mobile}</td><td><code>{row.ticketCode}</code></td>
+                    <td>{formatDateTime(row.registeredAt)}</td>
+                    <td><RegistrationBadge status={row.status} /></td>
+                    <td>
+                      {['confirmed', 'waitlisted'].includes(row.status) && (
+                        <button className="text-link whitespace-nowrap" type="button" aria-label={'Cancel registration for ' + row.fullName} onClick={() => onAction('cancel', row)}>Cancel</button>
+                      )}
+                      {row.status === 'checked_in' && (
+                        <button className="text-link whitespace-nowrap" type="button" aria-label={'Undo check-in for ' + row.fullName} onClick={() => onAction('undo', row)}>Undo check-in</button>
+                      )}
+                      {row.status === 'cancelled' && <span className="text-muted">—</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination {...pagination} label="Attendees" />
         </div>
       )}
     </div>

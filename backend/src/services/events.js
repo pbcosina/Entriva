@@ -97,10 +97,13 @@ function eventStatusAction(status) {
   return null;
 }
 
-async function editEvent(db, eventId, values, staff) {
+async function editEvent(db, eventId, values, staff, expectedStatus) {
   const ref = eventReference(db, eventId);
   await db.runTransaction(async (transaction) => {
     const snapshot = await readEvent((event) => transaction.get(event), ref);
+    if (expectedStatus !== undefined && snapshot.get('status') !== expectedStatus) {
+      throw new HttpError(409, 'This event changed status. Review its current status and try again.');
+    }
     const registered = snapshot.get('registeredCount');
     if ('capacity' in values && values.capacity < registered) {
       throw new HttpError(409, 'Capacity is below the number of active registrations.', {
@@ -130,7 +133,10 @@ async function editEvent(db, eventId, values, staff) {
 }
 
 export const updateEvent = (db, eventId, body, staff) => editEvent(db, eventId, parseEvent(body), staff);
-export const updateEventStatus = (db, eventId, status, staff) => editEvent(db, eventId, { status: eventStatus(status) }, staff);
+export const updateEventStatus = (db, eventId, status, staff, expectedStatus) => editEvent(
+  db, eventId, { status: eventStatus(status) }, staff,
+  expectedStatus === undefined ? undefined : eventStatus(expectedStatus),
+);
 
 function eventCounts(snapshot) {
   const { capacity, registeredCount, checkedInCount, waitlistedCount = 0, cancelledCount = 0 } = snapshot.data();

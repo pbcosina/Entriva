@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
+import { formatCountdown } from '../services/retryAfter.js';
+import { useCooldown } from '../services/useCooldown.js';
 
 export function Field({ id, label, error, hint, children }) {
   const control = {
@@ -41,12 +43,22 @@ export function EmptyNotice({ title, children }) {
   return <div className="empty-notice"><h2>{title}</h2><p>{children}</p></div>;
 }
 
-export function ConfirmDialog({ title, description, label, onConfirm, onClose, children, danger = false }) {
+export function CooldownNotice({ seconds, message }) {
+  if (!seconds) return null;
+  return <p className="status status-warning flex flex-wrap gap-x-1">
+    <span role="status" className="sr-only">{message} Please try again when the countdown ends.</span>
+    <span aria-hidden="true">{message} Please try again in</span>
+    <span role="timer" aria-live="off" aria-label="Time remaining" className="tabular-nums">{formatCountdown(seconds)}.</span>
+  </p>;
+}
+
+export function ConfirmDialog({ title, description, label, onConfirm, onClose, children, danger = false, rateLimit }) {
   const dialog = useRef(null);
   const heading = useId();
   const details = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const cooldown = useCooldown(rateLimit?.scope);
 
   useEffect(() => {
     const trigger = document.activeElement;
@@ -60,7 +72,7 @@ export function ConfirmDialog({ title, description, label, onConfirm, onClose, c
 
   async function submit(event) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || (rateLimit && cooldown.blocked())) return;
     const data = Object.fromEntries(new FormData(event.currentTarget));
     setPending(true);
     setError('');
@@ -68,7 +80,7 @@ export function ConfirmDialog({ title, description, label, onConfirm, onClose, c
       await onConfirm(data);
       onClose();
     } catch (failure) {
-      setError(failure.message);
+      if (!rateLimit || !cooldown.handle(failure)) setError(failure.message);
     } finally {
       setPending(false);
     }
@@ -83,10 +95,11 @@ export function ConfirmDialog({ title, description, label, onConfirm, onClose, c
       <p id={details} className="mt-2 text-sm leading-relaxed text-muted">{description}</p>
       <form className="form-stack mt-4" onSubmit={submit} aria-busy={pending}>
         {children}
+        {rateLimit && <CooldownNotice seconds={cooldown.seconds} message={rateLimit.message} />}
         {error && <ErrorNotice>{error}</ErrorNotice>}
         <div className="flex flex-wrap justify-end gap-2">
           <button autoFocus className="button button-secondary" type="button" disabled={pending} onClick={onClose}>Go back</button>
-          <button className={'button' + (danger ? ' button-danger' : '')} disabled={pending}>
+          <button className={'button' + (danger ? ' button-danger' : '')} disabled={pending || Boolean(rateLimit && cooldown.seconds)}>
             {pending ? 'Working…' : label}
           </button>
         </div>

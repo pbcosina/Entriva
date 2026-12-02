@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { pageRows, Pagination, usePagination } from '../components/Pagination.jsx';
 import { ConfirmDialog, EmptyNotice, ErrorNotice, Field, LoadingNotice } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { useStaffSession } from '../services/staffSession.jsx';
@@ -84,6 +85,7 @@ export function StaffAccountsPage() {
   const session = useStaffSession();
   const { user, staff } = session;
   const accounts = useResource(endpoint, user);
+  const pagination = usePagination(accounts.data?.accounts.length || 0);
   const [edit, setEdit] = useState(null);
   const [notice, setNotice] = useState('');
   return (
@@ -99,10 +101,13 @@ export function StaffAccountsPage() {
       {accounts.loading && <LoadingNotice>Loading staff accounts…</LoadingNotice>}
       {accounts.error && <ErrorNotice retry={accounts.retry}>{accounts.error.message}</ErrorNotice>}
       {accounts.data && (accounts.data.accounts.length ? (
-        <div className="mt-4 grid gap-3">
-          {accounts.data.accounts.map((account) => <StaffAccount key={[account.uid, account.role, account.status].join(':')}
-            account={account} isSelf={staff.uid === account.uid} onEdit={setEdit} />)}
-        </div>
+        <>
+          <div className="mt-4 grid gap-3">
+            {pageRows(accounts.data.accounts, pagination).map((account) => <StaffAccount key={[account.uid, account.role, account.status].join(':')}
+              account={account} isSelf={staff.uid === account.uid} onEdit={setEdit} />)}
+          </div>
+          <Pagination {...pagination} label="Staff accounts" />
+        </>
       ) : <EmptyNotice title="No staff accounts">Created accounts appear here.</EmptyNotice>)}
       {edit && <ConfirmDialog title="Change staff access?" label="Save access"
         description={edit.account.username + ' will have the ' + roles[edit.role] + ' role and ' + statuses[edit.status].toLowerCase() + ' status.'}

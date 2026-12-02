@@ -3,11 +3,12 @@ import { ScanLine } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { EventPicker } from '../components/staff.jsx';
 import { CameraScanner } from '../components/CameraScanner.jsx';
-import { ConfirmDialog, ErrorNotice, Field } from '../components/ui.jsx';
+import { ConfirmDialog, CooldownNotice, ErrorNotice, Field } from '../components/ui.jsx';
 import { request } from '../services/api.js';
 import { formatDate, formatDateTime } from '../services/dates.js';
 import { useStaffSession } from '../services/staffSession.jsx';
 import { useResource } from '../services/useResource.js';
+import { useCooldown } from '../services/useCooldown.js';
 
 function CheckInResult({ value }) {
   const invalidExplanation = {
@@ -35,6 +36,7 @@ function CheckInResult({ value }) {
 
 export function CheckInPage() {
   const { user, staff } = useStaffSession();
+  const cooldown = useCooldown('staff-check-in:' + staff.uid);
   const events = useResource('/staff/events', user);
   const [params, setParams] = useSearchParams();
   const [code, setCode] = useState('');
@@ -70,7 +72,7 @@ export function CheckInPage() {
 
   async function checkTicket(input, fromCamera = false) {
     const ticketCode = input.trim();
-    if (!selected || !ticketCode || undoing || inFlight.current) return false;
+    if (!selected || !ticketCode || undoing || inFlight.current || cooldown.blocked()) return false;
     inFlight.current = true;
     setPending(true);
     setResult(null);
@@ -90,7 +92,7 @@ export function CheckInPage() {
         codeInput.current?.focus();
       }
     } catch (failure) {
-      setError(failure.message);
+      if (!cooldown.handle(failure)) setError(failure.message);
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -110,8 +112,9 @@ export function CheckInPage() {
           </p>}
           {counts.loading && <p className="field-hint" role="status">Loading check-in count…</p>}
           {counts.error && <ErrorNotice retry={counts.retry}>{counts.error.message}</ErrorNotice>}
-          {selected && <CameraScanner key={selected} disabled={pending} onScan={(value) => checkTicket(value, true)} />}
+          {selected && <CameraScanner key={selected} disabled={pending || Boolean(cooldown.seconds)} onScan={(value) => checkTicket(value, true)} />}
           {error && <ErrorNotice>{error}</ErrorNotice>}
+          <CooldownNotice seconds={cooldown.seconds} message="Too many check-in requests." />
           {result && <CheckInResult value={result} />}
           {events.data?.events.length > 0 && (
             <>
@@ -121,7 +124,7 @@ export function CheckInPage() {
                     autoCapitalize="characters" spellCheck={false} autoComplete="off" required disabled={!selected} readOnly={pending} />
                 )}
               </Field>
-              <button className="button self-start" disabled={pending || !selected || !code.trim()}>
+              <button className="button self-start" disabled={pending || Boolean(cooldown.seconds) || !selected || !code.trim()}>
                 <ScanLine size={17} aria-hidden="true" /> {pending ? 'Checking ticket…' : 'Check in'}
               </button>
             </>
