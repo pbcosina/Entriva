@@ -37,3 +37,7 @@ Thumbs.db
 
 # Internship assessment document
 docs/*.docx
+docs/demo-walkthrough.md
+
+# Private assessment ticket reference
+/.env.assessment-demo-tickets.tsv
